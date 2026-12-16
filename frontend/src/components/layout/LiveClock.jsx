@@ -1,58 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Clock } from 'lucide-react';
+import { useInterval } from '../../hooks/useInterval.js';
 import { Icon } from '../ui/Icon.jsx';
 import { CAMPUS_TIMEZONE } from '../../utils/constants.js';
 
 const clockFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: CAMPUS_TIMEZONE,
-  weekday: 'short',
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
   hourCycle: 'h23',
 });
+const dateFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: CAMPUS_TIMEZONE,
+  day: '2-digit',
+  month: 'short',
+});
 
-// Formatting
-function getClockParts(date) {
-  const parts = {};
-  clockFormat.formatToParts(date).forEach((part) => {
-    parts[part.type] = part.value;
-  });
-  return parts;
-}
-
-function buildClockText(date) {
-  const parts = getClockParts(date);
-  return {
-    fullText: `${parts.weekday} ${parts.day} ${parts.month} ${parts.year} · ${parts.hour}:${parts.minute}:${parts.second} GST`,
-    shortText: `${parts.hour}:${parts.minute}`,
-    isoText: date.toISOString(),
-  };
-}
-
-// Component
 export function LiveClock() {
   const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const intervalId = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(intervalId);
-  }, []);
-
-  const clock = buildClockText(now);
+  useInterval(() => setNow(new Date()), 1000);
+  const { hour, minute, second } = Object.fromEntries(clockFormat.formatToParts(now).map(({ type, value }) => [type, value]));
 
   return (
     <time
-      dateTime={clock.isoText}
-      className="tabular inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-surface px-4 text-sm font-medium text-ink-primary"
-      title="Campus time (UAE, Asia/Dubai)"
+      dateTime={now.toISOString()}
+      className="time-display whitespace-nowrap px-1.5 sm:px-2.5"
+      title={`Facility time (${CAMPUS_TIMEZONE})`}
     >
-      <span className="text-brand-primary"><Icon icon={Clock} size="sm" /></span>
-      <span className="hidden md:inline">{clock.fullText}</span>
-      <span className="md:hidden">{clock.shortText}</span>
+      <Icon icon={Clock} size="sm" className="hidden text-brand-secondary sm:block" />
+      <span className="hidden border-r border-line pr-2 font-medium xl:inline">{dateFormat.format(now)}</span>
+      <span className="inline-flex items-baseline gap-1.5">
+        <span className="font-semibold text-ink-primary">{hour}:{minute}<span className="hidden xl:inline">:{second}</span></span>
+        <span className="text-[11px] font-medium text-ink-muted">GST</span>
+      </span>
     </time>
   );
 }

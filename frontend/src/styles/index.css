@@ -110,6 +110,10 @@
     @apply rounded-xl border border-line bg-surface shadow-subtle;
   }
 
+  .time-display {
+    @apply inline-flex min-h-9 items-center gap-x-2 gap-y-1 rounded-md border border-line bg-canvas px-2.5 text-xs leading-tight text-ink-secondary tabular-nums;
+  }
+
   .input {
     @apply block h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink-primary
       placeholder:text-ink-muted focus:border-brand-secondary focus:outline-none;
