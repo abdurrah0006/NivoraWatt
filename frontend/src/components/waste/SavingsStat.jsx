@@ -1,13 +1,12 @@
 import { Icon } from '../ui/Icon.jsx';
 
-export function SavingsStat({ icon, value, label }) {
+export function SavingsStat({ icon, value, label, featured }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-line bg-canvas px-4 py-3">
-      <span className="text-energy-optimal-ink"><Icon icon={icon} /></span>
-      <div>
-        <p className="tabular text-lg font-bold leading-tight text-ink-primary">{value}</p>
-        <p className="text-xs text-ink-secondary">{label}</p>
-      </div>
-    </div>
+    <dl className="min-w-0 px-5 py-4 sm:px-6 sm:py-5">
+      <dt className="flex items-center gap-2 text-xs font-semibold text-ink-secondary">
+        <Icon icon={icon} size="sm" className="shrink-0 text-brand-secondary" />{label}
+      </dt>
+      <dd className={'tabular mt-2 break-words text-xl font-semibold tracking-tight sm:text-2xl ' + (featured ? 'text-brand-secondary' : 'text-ink-primary')}>{value}</dd>
+    </dl>
   );
 }

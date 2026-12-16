@@ -1,7 +1,7 @@
 {
-  "name": "campuswatt-backend",
+  "name": "nivorawatt-backend",
   "version": "1.0.0",
-  "description": "CampusWatt API - energy waste detection, alerts and forecasting for smart campuses",
+  "description": "NivoraWatt API - energy waste detection, alerts and forecasting for smart campuses",
   "type": "module",
   "main": "server.js",
   "engines": {

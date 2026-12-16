@@ -5,7 +5,7 @@ export function ScheduleEmptyCell({ dayOfWeek, hour, onAdd, readOnly = false }) 
 
   // View only
   if (readOnly) {
-    return <div className="h-12 w-full rounded-md border border-dashed border-line" aria-hidden="true" />;
+    return <div className="h-11"><span className="sr-only">Available</span></div>;
   }
 
   // Editable
@@ -13,7 +13,7 @@ export function ScheduleEmptyCell({ dayOfWeek, hour, onAdd, readOnly = false }) 
     <button
       type="button"
       onClick={() => onAdd(dayOfWeek, hour)}
-      className="h-12 w-full rounded-md border border-dashed border-line text-xs text-ink-muted hover:border-brand-secondary hover:text-brand-secondary"
+      className="h-11 w-full rounded text-xs text-ink-muted hover:bg-brand-soft hover:text-brand-secondary focus-visible:outline-offset-[-2px]"
       aria-label={`Add class on ${DAY_NAMES[dayOfWeek]} at ${hourLabel}`}
     >
       +

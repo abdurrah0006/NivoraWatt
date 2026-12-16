@@ -6,7 +6,11 @@ import { CardHeader } from '../components/ui/CardHeader.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Skeleton } from '../components/ui/Skeleton.jsx';
 import { SystemStatusCard } from '../components/settings/SystemStatusCard.jsx';
+import { ChangePasswordCard } from '../components/settings/ChangePasswordCard.jsx';
 import { IngestInfoCard } from '../components/settings/IngestInfoCard.jsx';
+import { AdminOnly } from '../components/auth/AdminOnly.jsx';
+import { ViewOnlyNote } from '../components/auth/ViewOnlyNote.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useToast } from '../hooks/useToast.js';
@@ -17,7 +21,7 @@ import { formatAED, formatNumber } from '../utils/formatters.js';
 // Helpers
 function isValidTariff(value) {
   const tariff = Number(value);
-  return Number.isFinite(tariff) && tariff > 0 && tariff <= 10;
+  return Number.isFinite(tariff) && tariff >= 0.01 && tariff <= 10;
 }
 
 function hasUnsavedChanges(draft, saved) {
@@ -26,10 +30,12 @@ function hasUnsavedChanges(draft, saved) {
 
 export default function SettingsPage() {
   const settings = useSettings();
+  const { isAdmin, isAuthenticated } = useAuth();
   const toast = useToast();
   const [draft, setDraft] = useState(settings.settings);
-  const health = useApi(() => healthApi.get(), []);
-  const waste = useApi(() => wasteApi.list({ tariff: settings.tariff }), [settings.tariff]);
+  const [saving, setSaving] = useState(false);
+  const health = useApi(healthApi.get, [], { markFresh: false });
+  const waste = useApi(wasteApi.list);
 
   useEffect(() => {
     setDraft(settings.settings);
@@ -45,26 +51,52 @@ export default function SettingsPage() {
     setDraft((previous) => ({ ...previous, [fieldName]: value }));
   };
 
-  const handleSave = (event) => {
+  const handleSave = async (event) => {
     event.preventDefault();
-    if (!tariffValid) return;
-    settings.updateSettings({ ...draft, tariff: Number(draft.tariff) });
-    toast.success('Settings saved', 'Savings and alerts were recalculated with the new values.');
+    if (!isAdmin || saving || settings.loading || settings.error || !isDirty || !tariffValid) return;
+    setSaving(true);
+    try {
+      if (await settings.updateSettings({ ...draft, tariff: Number(draft.tariff) })) {
+        toast.success('Settings saved', 'Savings and alerts now use the new values.');
+      }
+    } catch (error) {
+      toast.error('Settings could not be saved', error.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleReset = () => {
-    settings.resetSettings();
-    toast.info('Defaults restored', `Tariff AED ${DEFAULT_SETTINGS.tariff}/kWh, alert limit 100%.`);
+  const handleReset = async () => {
+    if (!isAdmin || saving || settings.loading || settings.error) return;
+    setSaving(true);
+    try {
+      if (await settings.resetSettings()) {
+        setDraft(settings.defaults);
+        toast.info('Defaults restored');
+      }
+    } catch (error) {
+      toast.error('Defaults could not be restored', error.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Render
   return (
-    <PageContainer title="Settings" description="Assumptions used for savings and alerts. Saved in this browser.">
+    <PageContainer title="Settings" description="Review calculation assumptions, update frequency and meter ingestion.">
+      <ViewOnlyNote />
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <CardHeader title="Calculation settings" subtitle="Changes apply everywhere after you save" icon={SlidersHorizontal} />
+          <CardHeader title="Calculation settings" subtitle="Applies across the workspace" icon={SlidersHorizontal} />
           <form onSubmit={handleSave} className="space-y-6 p-5" noValidate>
-            <div className="grid gap-6 md:grid-cols-2">
+            {settings.error && (
+              <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-energy-critical-ink">
+                <span>{settings.error}</span>
+                <Button variant="secondary" size="sm" onClick={settings.reload}>Try again</Button>
+              </div>
+            )}
+            {settings.loading && <p role="status" className="text-sm text-ink-secondary">Loading shared settings…</p>}
+            <fieldset disabled={!isAdmin || saving || settings.loading || Boolean(settings.error)} className="grid min-w-0 gap-6 md:grid-cols-2">
               {/* Tariff */}
               <div>
                 <label htmlFor="tariff" className="label">Electricity tariff (AED per kWh)</label>
@@ -85,7 +117,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <p id="tariff-help" className={`mt-1 text-xs ${tariffValid ? 'text-ink-muted' : 'font-medium text-energy-critical-ink'}`}>
-                  {tariffValid ? `Default ${DEFAULT_SETTINGS.tariff} is an assumption; the real rate depends on the utility and tariff band.` : 'Enter a value between 0.01 and 10.'}
+                  {tariffValid ? `Default ${settings.defaults.tariff} is an estimate. The actual rate depends on the utility and tariff band.` : 'Enter a value between 0.01 and 10.'}
                 </p>
               </div>
 
@@ -95,7 +127,7 @@ export default function SettingsPage() {
                   Alert threshold multiplier
                   <span className="tabular ml-2 font-semibold text-ink-primary">{Math.round(Number(draft.thresholdMultiplier) * 100)}%</span>
                 </label>
-                <input id="multiplier" type="range" min="0.5" max="2" step="0.05" className="mt-2 w-full accent-brand-primary" value={draft.thresholdMultiplier} onChange={(event) => updateDraft('thresholdMultiplier', Number(event.target.value))} />
+                <input id="multiplier" type="range" min="0.5" max="2" step="0.05" className="mt-2 w-full accent-brand-action" value={draft.thresholdMultiplier} onChange={(event) => updateDraft('thresholdMultiplier', Number(event.target.value))} />
                 <div className="mt-1 flex justify-between text-xs text-ink-muted">
                   <span>50% (stricter)</span><span>100%</span><span>200% (looser)</span>
                 </div>
@@ -116,7 +148,7 @@ export default function SettingsPage() {
                 {waste.loading && !waste.data && <Skeleton className="mt-2 h-7 w-40" />}
                 {previewAED !== null && (
                   <>
-                    <p className="tabular mt-1 text-2xl font-bold text-brand-primary">{formatAED(previewAED)}<span className="text-sm font-medium text-ink-secondary">/month</span></p>
+                    <p className="tabular mt-1 text-2xl font-bold text-brand-secondary">{formatAED(previewAED)}<span className="text-sm font-medium text-ink-secondary">/month</span></p>
                     <p className="text-xs text-ink-secondary">potential savings from {formatNumber(monthlyKwh)} kWh of monthly waste</p>
                   </>
                 )}
@@ -124,19 +156,22 @@ export default function SettingsPage() {
                   <p className="mt-1 text-sm text-ink-secondary">Preview unavailable. Check the tariff value or API connection.</p>
                 )}
               </div>
-            </div>
+            </fieldset>
 
             {/* Actions */}
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-5">
-              <Button variant="ghost" icon={RotateCcw} onClick={handleReset} disabled={settings.isDefault && !isDirty}>Restore defaults</Button>
-              <Button type="submit" icon={Save} disabled={!isDirty || !tariffValid}>Save changes</Button>
-            </div>
+            <AdminOnly>
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-5">
+                <Button variant="ghost" icon={RotateCcw} onClick={handleReset} disabled={saving || settings.loading || Boolean(settings.error) || (settings.isDefault && !isDirty)}>Restore defaults</Button>
+                <Button type="submit" icon={Save} loading={saving} disabled={settings.loading || Boolean(settings.error) || !isDirty || !tariffValid}>Save changes</Button>
+              </div>
+            </AdminOnly>
           </form>
         </Card>
 
         <SystemStatusCard health={health} />
       </div>
 
+      {isAuthenticated && <ChangePasswordCard />}
       <IngestInfoCard />
     </PageContainer>
   );

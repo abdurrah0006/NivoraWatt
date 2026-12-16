@@ -1,16 +1,14 @@
-# CampusWatt
+# NivoraWatt
 
-**Find the energy your campus wastes, see it hour by hour, and know what to fix.**
+**Find the energy your facility wastes, see it in real time, and know what to fix.**
 
-Built for **Hackathon Competition 2026: AI Solutions for Energy Optimization toward Smart Campuses** (Liwa University, UAE).
+> The bundled dataset contains simulated telemetry. Settings shows the active data source and the latest meter reading. You can send readings through the meter ingestion API.
 
-> **Prototype · simulated data.** CampusWatt is a hackathon prototype. Every reading comes from a deterministic generator (`backend/src/data/generator.js`). No real sensors, meters or utility data are connected. The app shows a "Prototype · simulated data" badge in the sidebar footer.
-
-CampusWatt is a MERN web app with two connected features:
+NivoraWatt is a MERN web app with two connected features:
 
 | | Feature | What it does |
 |---|---|---|
-| **A** | **Energy Waste Finder** | Flags rooms that use a lot of power while nothing is scheduled, shows *"You could save X AED/month"*, and writes a specific recommendation per room. |
+| **A** | **Energy Waste Finder** | Flags rooms that use a lot of power while nothing is scheduled, estimates monthly savings in AED, and writes a specific recommendation per room. |
 | **B** | **Building Energy Dashboard** | Hourly charts for 5 buildings, the week's highest consumer, red alerts when a building passes its limit, and a 24-hour forecast. |
 
 ---
@@ -24,11 +22,11 @@ CampusWatt is a MERN web app with two connected features:
 - [Scripts](#scripts)
 - [API reference](#api-reference)
 - [How the logic works](#how-the-logic-works)
-- [Demo walkthrough (3-5 min)](#demo-walkthrough-35-min)
+- [Operator walkthrough](#operator-walkthrough)
 - [Managing buildings, rooms and schedules](#managing-buildings-rooms-and-schedules)
 - [Admin login](#admin-login)
 - [Theme and design tokens](#theme-and-design-tokens)
-- [Adding readings (future sensors)](#adding-readings-future-sensors)
+- [Adding meter readings](#adding-meter-readings)
 - [Testing](#testing)
 - [Troubleshooting](#troubleshooting)
 - [Screenshots](#screenshots)
@@ -43,7 +41,7 @@ CampusWatt is a MERN web app with two connected features:
 - **Alerts**: hourly and daily limits per building, with *warning* (above 90%) and *critical* (above 100%) levels and a dismissible red banner.
 - **Forecast**: the next 24 hours, each hour forecast as the average of the same hour over the previous 7 days. No ML training.
 - **Demo-safe**: if MongoDB is down or empty, the API serves the same data from JSON in memory with the **same response shape**. If MongoDB drops mid-demo, it switches over automatically.
-- **Admin login**: anyone can view; only the admin (JWT, bcrypt, rate-limited login) can add, edit or delete data.
+- **Public viewing** opens the workspace immediately. Viewers can read facility data and generate reports. Admin access unlocks edits to facility records and shared settings.
 - **IoT-ready**: `POST /api/energy/ingest` with an API key and Zod validation, ready for Arduino/ESP32 meters.
 - **Polished UI**: skeleton loaders, empty and error states with retry, toasts, auto-refresh without flicker, responsive layout, keyboard accessible.
 
@@ -68,7 +66,7 @@ flowchart LR
 ```
 
 ```
-campuswatt/
+./
 ├── README.md, package.json (root scripts), .gitignore
 ├── scripts/setup-env.js          creates .env files from the examples
 ├── backend/
@@ -117,7 +115,7 @@ npm run hash-password   # create the admin password hash, then add ADMIN_USERNAM
 npm run dev       # API on http://localhost:5000, web app on http://localhost:5173
 ```
 
-Without the admin values everything still works in view-only mode. See [Admin login](#admin-login).
+Open the workspace to browse facility data. Configure the admin account to enable editing. See [Admin login](#admin-login).
 
 Open **http://localhost:5173**.
 
@@ -126,7 +124,7 @@ Open **http://localhost:5173**.
 ## MongoDB options
 
 **Option 1: Local MongoDB**
-- Install [MongoDB Community Server](https://www.mongodb.com/try/download/community), or use Docker: `docker run -d -p 27017:27017 --name campuswatt-mongo mongo:7`
+- Install [MongoDB Community Server](https://www.mongodb.com/try/download/community), or use Docker: `docker run -d -p 27017:27017 --name nivorawatt-mongo mongo:7`
 - Keep the default `MONGO_URI=mongodb://127.0.0.1:27017/campuswatt`
 
 **Option 2: MongoDB Atlas (free M0 tier)**
@@ -149,7 +147,7 @@ Open **http://localhost:5173**.
 | `ADMIN_USERNAME` | *(none)* | **Required in production.** The single admin's username |
 | `ADMIN_PASSWORD_HASH` | *(none)* | **Required in production.** bcrypt hash (cost 12) from `npm run hash-password`. Never the plain password |
 | `JWT_SECRET` | random (from setup) | **Required in production.** At least 32 random characters used to sign admin tokens |
-| `JWT_EXPIRES_IN` | `2h` | How long an admin login lasts (`30m`, `2h`, `8h`…) |
+| `JWT_EXPIRES_IN` | `2h` | How long a sign-in session lasts (`30m`, `2h`, `8h`…) |
 | `DATA_SOURCE` | `mongo` | `mongo` (with automatic JSON fallback) or `json` |
 | `MONGO_URI` | `mongodb://127.0.0.1:27017/campuswatt` | Local or Atlas connection string |
 | `MONGO_TIMEOUT_MS` | `3000` | How long to wait for MongoDB at startup before falling back |
@@ -199,14 +197,16 @@ Every response uses the same envelope:
 { "success": true, "data": { }, "error": null, "meta": { "dataSource": "mongo", "generatedAt": "…" } }
 ```
 
-Errors return `success: false` with `error: { code, message, details? }` and a proper status code: 400 (validation), 401 (missing, expired or invalid admin token, wrong login, or wrong API key), 404 (unknown ID), 409 (duplicate code, overlapping class or blocked delete), 422, 429, 500, 503 (write while MongoDB is configured but offline).
+Errors return `success: false` with `error: { code, message, details? }` and a proper status code: 400 (validation), 401 (missing, expired or invalid session, wrong login, or wrong API key), 403 (admin access required), 404 (unknown ID), 409 (duplicate code, overlapping class or blocked delete), 422, 429, 500, 503 (write while MongoDB is configured but offline).
 
-**Access:** every `GET` is public. Rows marked 🔒 need `Authorization: Bearer <admin token>`.
+Facility data and recommendation generation are public. Building, room, schedule and settings changes require an admin bearer token. Meter ingestion uses its API key.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/auth/login` | Body `{ username, password }` returns `{ token, expiresIn }` (seconds). Rate-limited: 5 failures per 15 min per IP |
-| GET | `/api/auth/me` | 🔒 Returns `{ role: "admin" }` if the token is valid |
+| POST | `/api/auth/login` | Body `{ username, password }` returns `{ token, expiresIn, role }` (seconds). Rate-limited: 5 failures per 15 min per IP |
+| POST | `/api/auth/admin` | Body `{ accessCode }` returns an admin session. Shares the rate limit with `/api/auth/login` |
+| PUT | `/api/auth/password` | Signed-in user. Body `{ currentPassword, newPassword }` returns a replacement session. Shares the sign-in rate limit |
+| GET | `/api/auth/me` | Returns the active role, admin or viewer |
 | GET | `/api/health` | Status, active data source, recommendation provider, ingest enabled |
 | GET | `/api/buildings` | Buildings with thresholds and room counts |
 | POST | `/api/buildings` | 🔒 Create a building: `{ code, name, floors, thresholdKwhPerHour }` |
@@ -222,6 +222,9 @@ Errors return `success: false` with `error: { code, message, details? }` and a p
 | POST | `/api/schedules` | 🔒 Create a class session: `{ roomId, dayOfWeek (0 = Sunday), startHour, endHour, courseName }`. Overlaps in the same room return 409 |
 | PUT | `/api/schedules/:id` | 🔒 Update a class session |
 | DELETE | `/api/schedules/:id` | 🔒 Delete one class session |
+| GET | `/api/settings` | Current facility settings and defaults |
+| PUT | `/api/settings` | Admin only. Saves tariff, thresholdMultiplier and refreshSeconds for the workspace |
+| DELETE | `/api/settings` | Admin only. Restores facility defaults |
 | GET | `/api/energy/building/:id?from=&to=&granularity=hour\|day` | Time series for one building |
 | GET | `/api/dashboard/summary?tariff=&thresholdMultiplier=` | KPIs, highest consumer, alerts, building cards, weekly totals, 24h hourly series |
 | GET | `/api/dashboard/forecast?buildingId=` | 24h history + 24h forecast (omit `buildingId` for the whole campus) |
@@ -256,26 +259,21 @@ A room is **flagged** with 2 or more waste hours. `wasteKwh` = Σ(kWh − baseli
 - Seeded hashing (`mulberry32` over room + hour) makes the output reproducible.
 - **Always fresh:** if the JSON data is more than 2 hours old, the API regenerates it in memory aligned to "now", and `npm run seed` refreshes it before loading. *Tested: every hour of a full week has ≥ 4 flagged rooms and a critical alert.*
 
-## Demo walkthrough (3-5 min)
+## Operator walkthrough
 
-1. **Hook (20s).** "Campuses pay to cool and light empty rooms. CampusWatt finds that waste automatically."
-2. **Dashboard (60s).** Point to the **red banner**: *Science Labs is ~14% over its daily limit* → click **Details**. Walk the KPI row: energy today, **highest consumer this week**, active alerts, potential savings. Toggle a building chip on the hourly chart to show its dashed limit line.
-3. **Forecast (30s).** "The solid line is actual. The dashed line is the next 24 hours, predicted from the same hour over the past week. No black box." Switch the building in the dropdown.
-4. **Waste Finder (90s).** The hero counts up to **"You could save AED ~2,400/month"**. Sort and filter the table, and point out the *Waste* rows with *Scheduled now: No*. Click **Generate Recommendations**. The drawer shows priorities, action tags and AED per room. Click **Copy**.
-5. **Settings (30s).** Change the tariff (for example 0.45) and watch the live preview and the sidebar update. Save, then go back to the Waste Finder: the banner has recalculated. Drag the alert multiplier to 120%: the Engineering warning clears.
-6. **Future (20s).** Show the **Sensor integration** card: "Any ESP32 meter can POST readings today. The pipeline is ready for real hardware."
-
-> If MongoDB fails on stage, nothing changes for the audience: the badge switches to "Offline dataset" and every screen keeps working.
-
+1. Open the **Energy Dashboard** to review consumption, recent readings and the weekly comparison. Use **View details** to expand the priority alert or open its building in the alerts list.
+2. Select a building in the hourly chart and the 24-hour forecast. The forecast uses the same hour over the previous week.
+3. Open **Waste Finder** to review daily waste and estimated monthly savings. Filter or sort the room results, then generate recommendations to see the affected rooms and available actions.
+4. Open **Settings** to adjust the tariff and alert limits, check the data source, or copy an example meter ingestion request.
 ## Managing buildings, rooms and schedules
 
-The sidebar has a **Manage** area with three pages: Buildings, Rooms and Schedules. Everyone can open them. Viewers see the data with a *View only. Log in as admin to edit.* note; the admin also sees the editing tools. For the admin, each page has a searchable table, an Add button, Edit and Delete actions, a form with inline validation, toasts, and a confirm dialog that names the item before deleting it.
+The **Facilities** section links to building, room and schedule management. Everyone can browse these pages. Select **Admin** in the sidebar to unlock Add, Edit and Delete actions.
 
 - **Buildings:** deleting a building that still has rooms warns you and then deletes the rooms, their schedules and readings too.
 - **Rooms:** room types are lecture hall (classroom), lab, office, library and server room. A new room has no readings, so it shows **No data yet** on the Waste Finder until readings arrive.
 - **Schedules:** filter by building and room. Pick a room to see a weekly grid (days × hours, 07:00 to 22:00). Click an empty cell to add a class at that time, or a booked cell to edit it. Overlapping classes in the same room are rejected with a clear message.
 
-Changes appear on the Dashboard and Waste Finder on the next fetch. Nothing is cached.
+Changes written through the API appear on the next fetch. Dashboard summary and forecast share a snapshot for up to 10 seconds. API writes invalidate it immediately, and external database changes appear when it expires.
 
 **Where changes are saved**
 
@@ -289,43 +287,30 @@ In JSON mode, once a change is saved the dataset stays at that moment, including
 
 ## Admin login
 
-Everyone can **view** every page. Only the single admin can **change** buildings, rooms and schedules. The real protection is on the backend: every `POST`, `PUT` and `DELETE` on `/api/buildings`, `/api/rooms` and `/api/schedules` needs a valid JWT. Hiding the buttons in the frontend is only for looks.
+The workspace opens in view-only mode for visitors. Select **Admin** in the sidebar and enter the current admin password. This enables changes to buildings, rooms, schedules and shared settings. Select **Logout** to return to view-only access on the current page.
 
-### How it works
+The API verifies the access code with bcrypt and issues an HS256 JWT with the admin role and an expiry. The browser keeps the token in `sessionStorage` and sends it as an Authorization bearer token. On reload, `/api/auth/me` validates the token. Admin access, login and password changes share a limit of five failed attempts per IP every 15 minutes. API clients can use `/api/auth/login` with configured admin or viewer credentials.
 
-1. The admin opens **Admin login** in the top bar (or `/login`) and enters a username and password.
-2. `POST /api/auth/login` checks the username and always runs `bcrypt.compare` against `ADMIN_PASSWORD_HASH`, even when the username is wrong, so the response time does not reveal which part was wrong. Every failure returns the same `401 Invalid username or password`.
-3. On success the API returns `{ token, expiresIn }`. The token is signed with **HS256** using `JWT_SECRET`, holds only `{ role: "admin" }`, and expires after `JWT_EXPIRES_IN` (default `2h`).
-4. The frontend keeps the token in **sessionStorage** and sends it as `Authorization: Bearer <token>`. On start it calls `GET /api/auth/me` to check a saved token.
-5. When the token expires, or any protected request returns 401, the app logs out, shows *Session expired, please log in again* and opens the login page.
-6. Login is rate-limited to **5 failed attempts per 15 minutes per IP** (`429`).
+### Configure the accounts locally
 
-There is exactly one admin. The username and password hash live **only** in environment variables on the server, never in code, git or the frontend.
+Run **npm run hash-password** once per account and copy each bcrypt hash into backend/.env. The examples contain placeholders.
 
-### Set up the admin locally
-
-```bash
-npm run hash-password          # type the password twice; nothing is shown; prints only the hash
-```
-
-Put the values in `backend/.env` (never commit this file):
-
-```env
-ADMIN_USERNAME=<your-admin-username>
-ADMIN_PASSWORD_HASH='<the hash from the command above>'   # keep the single quotes
-JWT_SECRET=<48 random bytes as hex>                          # npm run setup fills this in
+~~~env
+ADMIN_USERNAME='[INSERT ADMIN USERNAME]'
+ADMIN_PASSWORD_HASH='[INSERT ADMIN PASSWORD]'
+VIEWER_USERNAME='[INSERT VIEWER USERNAME]'
+VIEWER_PASSWORD_HASH='[INSERT VIEWER PASSWORD]'
+JWT_SECRET=<48 random bytes as hex>
 JWT_EXPIRES_IN=2h
-```
+~~~
 
-Create a secret with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
-
-If these are missing in development, the API still runs with a warning and login returns `503 Admin login is not configured`. In production (`NODE_ENV=production`) the API **refuses to start** and names each missing or weak variable.
+Replace the password placeholders with the generated hashes. Viewer credentials are optional. Use a distinct username when enabling the viewer account. Generate a JWT secret with **node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"**. The API requires valid admin credentials and a strong JWT secret in production.
 
 ### Rotate the password
 
-1. Run `npm run hash-password` with the new password.
-2. Replace `ADMIN_PASSWORD_HASH` on the server (Render → Environment) and redeploy.
-3. Existing tokens keep working until they expire. To end them now, also rotate `JWT_SECRET`.
+Sign in as Admin and open **Settings → Change password**. After saving, use the new password as the admin access code. The current tab receives a replacement session and other sessions for that account expire. Password changes are stored in MongoDB or, in local JSON mode, in the ignored `backend/src/data/runtime-overrides.json.credentials` file, which survives `npm run data:reset`.
+
+For recovery when the current password is unavailable, use `npm run hash-password` and replace the account's configured hash and `JWT_SECRET` on the server before restarting. A new configured hash starts a new credential record and rotating `JWT_SECRET` signs everyone out.
 
 ### Rotate the JWT secret (logs out everyone)
 
@@ -337,7 +322,7 @@ sessionStorage is simple, works across different domains (Vercel frontend, Rende
 
 ## Theme and design tokens
 
-The app opens in **dark mode**. The sun and moon button in the top bar switches themes. The choice is saved in `localStorage` (`campuswatt.theme`) and applied as `data-theme` on `<html>`.
+The app opens in **dark mode**. The sun and moon button in the top bar switches themes. The choice is saved in `localStorage` (`nivorawatt.theme`) and applied as `data-theme` on `<html>`.
 
 All colors are CSS variables in `frontend/src/styles/index.css`, exposed to Tailwind in `frontend/tailwind.config.js`:
 
@@ -345,22 +330,22 @@ All colors are CSS variables in `frontend/src/styles/index.css`, exposed to Tail
 |---|---|---|
 | `bg-canvas`, `bg-surface`, `bg-elevated` | `--bg-primary`, `--bg-surface`, `--bg-elevated` | Page, cards, inputs and table headers |
 | `text-ink-primary/secondary/muted` | `--text-*` | Text |
-| `bg-brand-primary`, `text-brand-secondary` | `--brand-primary`, `--brand-secondary` | Buttons, savings, links, focus rings, chart lines |
+| `bg-brand-action`, `text-brand-secondary` | `--brand-action`, `--brand-secondary` | Buttons, savings, links, focus rings, chart lines |
 | `bg-energy-optimal/moderate/critical/info` | `--status-*` | Status fills (bars, dots) |
 | `text-energy-*-ink` | `--status-*-text` | Status text that passes WCAG AA |
 | `border-line` | `--border-subtle` | Borders and grid lines |
 
 Notes:
-- `--text-muted` is slightly darker in light mode (`#5F7366`) and lighter in dark mode (`#7F98B2`) than first planned, so small text passes WCAG AA (4.5:1).
+- Inter is the interface font. Tabular figures align readings, currency, percentages and timestamps.
 - Status colors are never the only signal: badges and meters always add an icon and a label (Optimal, Moderate, High, Warning, Critical).
-- Building lines use `--series-1` to `--series-5`, checked for color-blind separation in both themes. Charts read the variables with `getComputedStyle` and re-read them when the theme changes.
+- Building lines use five theme-aware color tokens. Grid lines, axes, chart fills and tooltips follow the visual system.
 - Icons all come from lucide-react through `components/ui/Icon.jsx` (16, 20 or 24 px, stroke 1.75, round caps).
 
 The top bar shows a **live clock** in UAE time (Asia/Dubai). Only the clock re-renders every second, so charts do not flicker. The backend uses the same UTC+4 offset for "scheduled now" and the forecast's "Now" marker.
 
-## Adding readings (future sensors)
+## Adding meter readings
 
-This prototype uses simulated data. The ingest endpoint shows how real meters, such as an Arduino or ESP32 with a PZEM-004T or SCT-013 clamp, could send readings in a future version. You can also use it today to add test readings for a new room:
+Meters can send readings through the authenticated ingestion endpoint. The example uses the identifier for a room in the bundled dataset.
 
 ```
 POST /api/energy/ingest
@@ -406,7 +391,7 @@ There are 10 suites and 164 tests:
 - **Unit tests:** waste detection (schedules, thresholds, window, configuration), savings, alerts (severity bands, daily vs. hourly, multiplier, sorting), forecast (averaging, shape, line join, missing data), and recommendations (rule engine plus LLM success, HTTP error, invalid output and timeout fallbacks).
 - **Integration tests (Supertest, JSON source):** every endpoint, validation errors, the ingest API key and the error envelope.
 - **CRUD tests:** create, read, update and delete for buildings, rooms and schedules, with validation errors (400), unknown IDs (404), duplicate codes (409), overlapping classes (409), the blocked building delete (409), cascades, and saving to the overrides file.
-- **Auth tests:** login success, wrong password and wrong username (same message), missing fields (400), rate limit (429), HS256-only tokens; every write route returns 401 with no token, a tampered token, a token signed with another secret, an unsigned token and an expired token, and works with a valid one; every GET and `POST /api/recommendations` work with no token; ingest still needs its API key. Tests use a test-only secret and password from `tests/setup/testEnv.js`, never real values.
+- **Auth tests** cover session validation, viewer reads, admin writes, shared settings, login errors and rate limits, and API-key ingestion.
 - **Empty data tests:** rooms with no readings, and a campus with no readings at all, still return valid waste, dashboard and forecast results.
 
 ## Troubleshooting
@@ -417,12 +402,12 @@ There are 10 suites and 164 tests:
 | "database is empty" warning | Run `npm run seed`. |
 | Charts end several days ago (MongoDB mode) | The seeded data is old: run `npm run seed` again before the demo. |
 | `EADDRINUSE: 5000` | Another process is using the port. Stop it or change `PORT` (and `VITE_PROXY_TARGET`). |
-| Frontend shows *Can't reach the CampusWatt API* | Make sure the backend is running (`npm run dev` starts both). |
+| Frontend shows *Can't reach the NivoraWatt API* | Make sure the backend is running (`npm run dev` starts both). |
 | Atlas connection times out | Add your IP under *Network Access* and check the user and password in `MONGO_URI`. |
 | Ingest returns 503 | Set `INGEST_API_KEY` in `backend/.env` (`npm run setup` does this), or MongoDB is configured but offline. |
 | Saving in a Manage page says "The database is offline" | `DATA_SOURCE=mongo` but MongoDB is down. Start MongoDB, or run `npm run dev:json` to save to JSON instead. |
 | JSON mode shows old data after edits | Run `npm run data:reset` to clear saved changes. |
-| *Admin login is not configured* (503) | Set `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` and `JWT_SECRET` in `backend/.env`, then restart. |
+| *Sign-in is not configured* (503) | Set `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH` and `JWT_SECRET` in `backend/.env`, then restart. |
 | Correct password still says *Invalid username or password* | The hash must be in single quotes in `.env` (it contains `$`). Re-run `npm run hash-password` and check `ADMIN_USERNAME` for typos. |
 | *Too many login attempts* (429) | Wait 15 minutes, or restart the API in development. |
 | Production API exits with *refused to start* | The log lists each missing variable. Set them on the host and redeploy. |

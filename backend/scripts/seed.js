@@ -5,6 +5,10 @@
  *   npm run seed -- --reset - wipes the collections first (recommended before a demo)
  * If the JSON files are missing or stale (> 2h old), they are regenerated first so the
  * dashboard shows data up to the current hour.
+ * Accounts are configured in .env. Set ADMIN_USERNAME to [INSERT ADMIN USERNAME]
+ * and generate ADMIN_PASSWORD_HASH from [INSERT ADMIN PASSWORD] with npm run hash-password.
+ * To enable viewer access, configure VIEWER_USERNAME and VIEWER_PASSWORD_HASH the same way
+ * using [INSERT VIEWER USERNAME] and [INSERT VIEWER PASSWORD] as the placeholders.
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';

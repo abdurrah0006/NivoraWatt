@@ -5,7 +5,7 @@ const BADGE_TONES = {
   moderate: 'bg-energy-moderate-soft text-energy-moderate-ink',
   critical: 'bg-energy-critical-soft text-energy-critical-ink',
   info: 'bg-energy-info-soft text-energy-info-ink',
-  brand: 'bg-brand-soft text-brand-primary',
+  brand: 'bg-brand-soft text-brand-secondary',
   neutral: 'bg-elevated text-ink-secondary',
 };
 

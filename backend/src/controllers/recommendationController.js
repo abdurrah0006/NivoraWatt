@@ -2,12 +2,13 @@ import { sendSuccess } from '../utils/apiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { DEFAULTS } from '../config/constants.js';
 import { env } from '../config/env.js';
+import { store } from '../repositories/dataStore.js';
 import { computeWaste, loadContext } from '../services/analytics.js';
 import { generateRecommendations } from '../services/recommendation.js';
 
 /** POST /api/recommendations { roomIds: [], tariff? } */
 export async function createRecommendations(req, res) {
-  const { roomIds, tariff = DEFAULTS.tariffAedPerKwh } = req.validated.body;
+  const { roomIds, tariff = (await store.getSettings()).tariff } = req.validated.body;
 
   const ctx = await loadContext({ historyHours: DEFAULTS.wasteWindowHours });
   const knownIds = new Set(ctx.rooms.map((r) => r.id));

@@ -49,6 +49,7 @@ export function ScheduleFormModal({ open, schedule, prefill, rooms, onClose, onS
   const toast = useToast();
   const [form, setForm] = useState(() => toFormValues(null, null));
   const [errors, setErrors] = useState({});
+  const [overlapError, setOverlapError] = useState('');
   const [saving, setSaving] = useState(false);
   const isEditing = Boolean(schedule);
 
@@ -56,12 +57,14 @@ export function ScheduleFormModal({ open, schedule, prefill, rooms, onClose, onS
     if (!open) return;
     setForm(toFormValues(schedule, prefill));
     setErrors({});
+    setOverlapError('');
   }, [open, schedule, prefill]);
 
   // Handlers
   const updateField = (fieldName, value) => {
     setForm((previous) => ({ ...previous, [fieldName]: value }));
     setErrors((previous) => ({ ...previous, [fieldName]: undefined }));
+    if (fieldName !== 'courseName') setOverlapError('');
   };
 
   const saveSchedule = async () => {
@@ -82,7 +85,8 @@ export function ScheduleFormModal({ open, schedule, prefill, rooms, onClose, onS
       onSaved();
     } catch (error) {
       const fieldErrors = mapServerFieldErrors(error);
-      if (error.status === 409) fieldErrors.startHour = error.message;
+      if (error.status === 409) setOverlapError(error.message);
+      else if (!hasErrors(fieldErrors)) fieldErrors.general = error.message;
       setErrors(fieldErrors);
       toast.error('Could not save the class', error.message);
     } finally {
@@ -99,8 +103,10 @@ export function ScheduleFormModal({ open, schedule, prefill, rooms, onClose, onS
   );
 
   return (
-    <Modal open={open} onClose={onClose} title={isEditing ? 'Edit class session' : 'Add class session'} description="Classes in the same room cannot overlap. Times are campus time (UAE)." footer={footer}>
+    <Modal open={open} onClose={onClose} busy={saving} title={isEditing ? 'Edit class session' : 'Add class session'} description="Class sessions in the same room must have separate time slots. Times are in GST." footer={footer}>
       <form id="schedule-form" onSubmit={handleSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+        {overlapError && <p id="schedule-overlap" role="alert" className="form-error">{overlapError}</p>}
+        {errors.general && <p role="alert" className="form-error">{errors.general}</p>}
         <div className="sm:col-span-2">
           <FormField id="schedule-course" label="Course name" error={errors.courseName}>
             <input id="schedule-course" className={`input ${errors.courseName ? 'input-invalid' : ''}`} value={form.courseName} onChange={(event) => updateField('courseName', event.target.value)} aria-invalid={Boolean(errors.courseName)} aria-describedby="schedule-course-message" maxLength={120} />
@@ -115,18 +121,18 @@ export function ScheduleFormModal({ open, schedule, prefill, rooms, onClose, onS
           </FormField>
         </div>
         <FormField id="schedule-day" label="Day" error={errors.dayOfWeek}>
-          <select id="schedule-day" className="select" value={form.dayOfWeek} onChange={(event) => updateField('dayOfWeek', event.target.value)}>
+          <select id="schedule-day" className={`select ${errors.dayOfWeek ? 'input-invalid' : ''}`} value={form.dayOfWeek} onChange={(event) => updateField('dayOfWeek', event.target.value)} aria-invalid={Boolean(errors.dayOfWeek)} aria-describedby={errors.dayOfWeek ? 'schedule-day-message' : undefined}>
             {DAY_NAMES.map((dayName, dayIndex) => <option key={dayName} value={dayIndex}>{dayName}</option>)}
           </select>
         </FormField>
         <div className="grid grid-cols-2 gap-3">
           <FormField id="schedule-start" label="Start" error={errors.startHour}>
-            <select id="schedule-start" className={`select tabular ${errors.startHour ? 'input-invalid' : ''}`} value={form.startHour} onChange={(event) => updateField('startHour', event.target.value)} aria-describedby="schedule-start-message">
+            <select id="schedule-start" className={`select tabular ${errors.startHour || overlapError ? 'input-invalid' : ''}`} value={form.startHour} onChange={(event) => updateField('startHour', event.target.value)} aria-invalid={Boolean(errors.startHour || overlapError)} aria-describedby={overlapError ? 'schedule-overlap' : errors.startHour ? 'schedule-start-message' : undefined}>
               {START_HOURS.map((hour) => <option key={hour} value={hour}>{formatHourLabel(hour)}</option>)}
             </select>
           </FormField>
           <FormField id="schedule-end" label="End" error={errors.endHour}>
-            <select id="schedule-end" className={`select tabular ${errors.endHour ? 'input-invalid' : ''}`} value={form.endHour} onChange={(event) => updateField('endHour', event.target.value)} aria-describedby="schedule-end-message">
+            <select id="schedule-end" className={`select tabular ${errors.endHour || overlapError ? 'input-invalid' : ''}`} value={form.endHour} onChange={(event) => updateField('endHour', event.target.value)} aria-invalid={Boolean(errors.endHour || overlapError)} aria-describedby={overlapError ? 'schedule-overlap' : errors.endHour ? 'schedule-end-message' : undefined}>
               {END_HOURS.map((hour) => <option key={hour} value={hour}>{formatHourLabel(hour)}</option>)}
             </select>
           </FormField>

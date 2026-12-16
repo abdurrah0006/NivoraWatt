@@ -16,9 +16,9 @@ export function SortableHeader({ column, sort, onSort }) {
 
   return (
     <th scope="col" aria-sort={ariaSort} className={ALIGN_CLASSES[column.align]}>
-      <button type="button" onClick={() => onSort(column.key)} className={`inline-flex items-center gap-1 uppercase hover:text-ink-primary ${isActive ? 'text-ink-primary' : ''}`}>
+      <button type="button" onClick={() => onSort(column.key)} className={`inline-flex min-h-6 items-center gap-1.5 whitespace-nowrap rounded-sm hover:text-ink-primary ${isActive ? 'text-brand-secondary' : 'text-ink-secondary'}`}>
         {column.label}
-        <span className={isActive ? '' : 'opacity-50'}><Icon icon={getSortIcon(isActive, sort.direction)} size="sm" /></span>
+        <Icon icon={getSortIcon(isActive, sort.direction)} size="sm" className="shrink-0 transition-transform" />
       </button>
     </th>
   );

@@ -1,51 +1,70 @@
-import { Link, useLocation } from 'react-router-dom';
-import { LogIn, LogOut, ShieldCheck } from 'lucide-react';
-import { Badge } from '../ui/Badge.jsx';
-import { Icon } from '../ui/Icon.jsx';
-import { Spinner } from '../ui/Spinner.jsx';
+import { useId, useState } from 'react';
+import { LogOut, ShieldCheck } from 'lucide-react';
+import { SidebarLink } from '../layout/SidebarLink.jsx';
+import { Button } from '../ui/Button.jsx';
+import { FormField } from '../ui/FormField.jsx';
+import { Modal } from '../ui/Modal.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../hooks/useToast.js';
 
-const CONTROL_CLASS = 'inline-flex h-10 shrink-0 items-center whitespace-nowrap gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-primary transition hover:bg-elevated';
-
-export function AuthControls() {
-  const { isAdmin, loading, logout } = useAuth();
-  const { pathname } = useLocation();
+export function AuthControls({ compact = false, onNavigate, onAdmin }) {
+  const { isAuthenticated, isAdmin, logout } = useAuth();
   const toast = useToast();
 
   const handleLogout = () => {
+    onNavigate?.();
     logout();
-    toast.info('Logged out', 'You are now in view-only mode.');
+    toast.info('Signed out');
   };
 
-  // Checking
-  if (loading) {
-    return (
-      <span className="inline-flex h-10 w-10 items-center justify-center text-ink-muted">
-        <Spinner label="Checking admin login" />
-      </span>
-    );
-  }
-
-  // Admin
-  if (isAdmin) {
-    return (
-      <div className="flex items-center gap-2">
-        <Badge tone="brand" icon={ShieldCheck}>Admin</Badge>
-        <button type="button" onClick={handleLogout} className={CONTROL_CLASS} aria-label="Log out of admin" title="Logout">
-          <Icon icon={LogOut} size="sm" />
-          <span className="hidden md:inline">Logout</span>
-        </button>
-      </div>
-    );
-  }
-
-  // Viewer
-  if (pathname === '/login') return null;
   return (
-    <Link to="/login" state={{ from: pathname }} className={CONTROL_CLASS} aria-label="Admin login" title="Admin login">
-      <Icon icon={LogIn} size="sm" />
-      <span className="hidden md:inline">Admin login</span>
-    </Link>
+    <>
+      {isAdmin ? (
+        <SidebarLink label="Admin" icon={ShieldCheck} compact={compact} current />
+      ) : (
+        <SidebarLink label="Admin" icon={ShieldCheck} compact={compact} onNavigate={onAdmin} />
+      )}
+      {isAuthenticated && <SidebarLink label="Logout" icon={LogOut} compact={compact} onNavigate={handleLogout} />}
+    </>
+  );
+}
+
+export function AdminAccessDialog({ onClose }) {
+  const { enableAdmin } = useAuth();
+  const toast = useToast();
+  const accessCodeId = useId();
+  const [accessCode, setAccessCode] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setError('');
+    try {
+      await enableAdmin(accessCode);
+      onClose();
+      toast.success('Admin access enabled');
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setAccessCode('');
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal open title="Admin access" description="Enter your access code to edit facility records and shared settings." onClose={onClose} size="sm" busy={submitting}>
+      <form className="space-y-4" onSubmit={handleSubmit}>
+        <FormField id={accessCodeId} label="Admin access code" error={error}>
+          <input
+            id={accessCodeId} name="accessCode" type="password" autoComplete="current-password" className="input"
+            value={accessCode} onChange={(event) => setAccessCode(event.target.value)} maxLength={128} required
+            readOnly={submitting} aria-invalid={Boolean(error)} aria-describedby={error ? `${accessCodeId}-message` : undefined}
+          />
+        </FormField>
+        <Button type="submit" loading={submitting} className="w-full">Enable admin access</Button>
+      </form>
+    </Modal>
   );
 }

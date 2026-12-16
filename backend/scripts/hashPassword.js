@@ -1,9 +1,8 @@
 import bcrypt from 'bcryptjs';
 import readline from 'node:readline';
+import { MAX_BCRYPT_PASSWORD_BYTES, MIN_NEW_PASSWORD_LENGTH } from '../src/validators/authValidators.js';
 
 const BCRYPT_COST = 12;
-const MIN_PASSWORD_LENGTH = 12;
-const MAX_PASSWORD_LENGTH = 128;
 
 // Hidden input
 function askHidden(question) {
@@ -23,8 +22,8 @@ function askHidden(question) {
 // Checks
 function findPasswordProblem(password, confirmation) {
   if (password !== confirmation) return 'The two passwords do not match.';
-  if (password.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
-  if (password.length > MAX_PASSWORD_LENGTH) return `Use at most ${MAX_PASSWORD_LENGTH} characters.`;
+  if (password.length < MIN_NEW_PASSWORD_LENGTH) return `Use at least ${MIN_NEW_PASSWORD_LENGTH} characters.`;
+  if (Buffer.byteLength(password, 'utf8') > MAX_BCRYPT_PASSWORD_BYTES) return `Use at most ${MAX_BCRYPT_PASSWORD_BYTES} UTF-8 bytes.`;
   return null;
 }
 

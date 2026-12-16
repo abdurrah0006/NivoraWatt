@@ -9,10 +9,24 @@ export const api = axios.create({
   headers: { Accept: 'application/json' },
 });
 
+const pendingPublicReads = new Map();
+
+export function getPublic(url, config = {}) {
+  const key = JSON.stringify([url, config.params]);
+  if (!pendingPublicReads.has(key)) {
+    const request = api.get(url, { ...config, publicRequest: true }).finally(() => {
+      if (pendingPublicReads.get(key) === request) pendingPublicReads.delete(key);
+    });
+    pendingPublicReads.set(key, request);
+  }
+  return pendingPublicReads.get(key);
+}
+
 // Friendly messages
 const STATUS_MESSAGES = {
   400: 'Some fields are not valid. Please check the form.',
-  401: 'You must be logged in as admin to do this.',
+  401: 'Sign in to continue.',
+  403: 'Admin access is required to make this change.',
   404: 'That item no longer exists. It may have been deleted.',
   409: 'This change conflicts with existing data.',
   429: 'Too many requests. Please wait a moment and try again.',
@@ -23,7 +37,7 @@ function pickErrorMessage(error, envelope) {
   if (envelope?.error?.code === 'VALIDATION_ERROR') return STATUS_MESSAGES[400];
   if (envelope?.error?.message) return envelope.error.message;
   if (error.code === 'ECONNABORTED') return 'The server took too long to respond. Please try again.';
-  if (!error.response) return "Can't reach the CampusWatt API. Make sure the backend is running.";
+  if (!error.response) return "Can't reach the NivoraWatt API. Check your connection and try again.";
   return STATUS_MESSAGES[error.response.status] || `Request failed (${error.response.status}).`;
 }
 
@@ -38,7 +52,7 @@ function toFriendlyError(error) {
 }
 
 // Session expiry
-const AUTH_CHECK_URLS = ['/auth/login', '/auth/me'];
+const AUTH_CHECK_URLS = ['/auth/admin', '/auth/me'];
 let sessionExpiredHandler = null;
 
 export function setSessionExpiredHandler(handler) {
@@ -46,8 +60,8 @@ export function setSessionExpiredHandler(handler) {
 }
 
 function isProtectedRequest(config) {
-  if (!config?.headers?.Authorization) return false;
-  return !AUTH_CHECK_URLS.includes(config.url);
+  const token = readToken();
+  return Boolean(token && config?.headers?.Authorization === `Bearer ${token}` && !AUTH_CHECK_URLS.includes(config.url));
 }
 
 function handleUnauthorized(error) {
@@ -58,6 +72,7 @@ function handleUnauthorized(error) {
 
 // Token header
 function attachToken(config) {
+  if (config.publicRequest) return config;
   const token = readToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
@@ -65,6 +80,7 @@ function attachToken(config) {
 
 // Envelope unwrap
 function unwrapEnvelope(response) {
+  if (['post', 'put', 'patch', 'delete'].includes(response.config.method)) pendingPublicReads.clear();
   const body = response.data;
   if (body && typeof body === 'object' && 'success' in body) {
     if (!body.success) return Promise.reject(toFriendlyError({ response }));

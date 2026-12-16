@@ -2,12 +2,10 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   darkMode: ['class', '[data-theme="dark"]'],
   theme: {
+    fontFamily: {
+      sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+    },
     extend: {
-      /* Fonts */
-      fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
-      },
-
       /* Colors */
       colors: {
         canvas: 'var(--bg-primary)',
@@ -20,6 +18,7 @@ export default {
         },
         brand: {
           primary: 'var(--brand-primary)',
+          action: 'var(--brand-action)',
           hover: 'var(--brand-primary-hover)',
           secondary: 'var(--brand-secondary)',
           soft: 'var(--brand-soft)',
@@ -37,15 +36,25 @@ export default {
           'moderate-soft': 'var(--status-moderate-soft)',
           'critical-soft': 'var(--status-critical-soft)',
           'info-soft': 'var(--status-info-soft)',
+          reference: 'var(--reference)',
+          'reference-ink': 'var(--reference-text)',
+          'reference-soft': 'var(--reference-soft)',
+        },
+        alert: {
+          critical: 'var(--alert-critical-border)',
+          warning: 'var(--alert-warning-border)',
         },
         danger: {
           DEFAULT: 'var(--danger-bg)',
           hover: 'var(--danger-bg-hover)',
         },
         'on-brand': 'var(--text-on-brand)',
+        'on-critical': 'var(--text-on-critical)',
+        'on-warning': 'var(--text-on-warning)',
         'on-danger': 'var(--text-on-danger)',
         overlay: 'var(--overlay)',
         line: 'var(--border-subtle)',
+        control: 'var(--border-control)',
       },
 
       /* Shadows */

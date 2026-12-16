@@ -1,6 +1,6 @@
-# CampusWatt update: admin login (JWT)
+# NivoraWatt update: admin login (JWT)
 
-Anyone can view every page. Only the single admin can add, edit or delete buildings, rooms and schedules. See **Admin login** in `README.md` and section 7 of `DEPLOYMENT.md`.
+A signed-in viewer can read facility data and generate recommendations. Admins can also change facility records and shared settings. See **Admin login** in `README.md` and section 7 of `DEPLOYMENT.md`.
 
 New packages (backend only): `jsonwebtoken`, `bcryptjs`.
 
@@ -26,7 +26,7 @@ Verify: `npm test` shows 10 suites and 164 tests passing.
 
 ---
 
-# CampusWatt update: all parts
+# NivoraWatt update: all parts
 
 This zip is the whole project with Parts 1 to 5 applied. Unzip it in place of your old folder, keeping your own `backend/.env` and `frontend/.env`, then run `npm run setup` (or `npm install` in both folders) and `npm run dev`.
 

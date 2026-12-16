@@ -62,7 +62,7 @@ export function RoomsTable({ rooms, recommendationsByRoom, onShowRecommendation,
 
   // Render
   return (
-    <div className="max-h-[70vh] overflow-auto scrollbar-thin">
+    <div className="max-h-[70vh] overflow-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Room waste results">
       <table className="data-table min-w-[900px]">
         <thead>
           <tr>
@@ -75,7 +75,7 @@ export function RoomsTable({ rooms, recommendationsByRoom, onShowRecommendation,
             const recommendation = recommendationsByRoom?.[room.roomId];
             const isWaste = room.status === 'waste';
             return (
-              <tr key={room.roomId} className={isWaste ? 'bg-energy-critical-soft' : ''}>
+              <tr key={room.roomId} data-waste={isWaste ? '' : undefined}>
                 <td>
                   <p className="font-semibold">{room.roomName}</p>
                   <p className="text-xs text-ink-muted">{room.roomCode} · {room.roomTypeLabel}</p>
@@ -96,7 +96,7 @@ export function RoomsTable({ rooms, recommendationsByRoom, onShowRecommendation,
                 <td className="text-right">
                   {recommendation && (
                     <button type="button" onClick={() => onShowRecommendation(room.roomId)} className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-brand-secondary hover:bg-elevated">
-                      <Icon icon={Lightbulb} size="sm" /> View tip
+                      <Icon icon={Lightbulb} size="sm" /> View action
                     </button>
                   )}
                 </td>

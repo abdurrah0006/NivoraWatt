@@ -1,4 +1,4 @@
-# CampusWatt production deployment
+# NivoraWatt production deployment
 
 This repository is configured for:
 
@@ -45,7 +45,7 @@ Create an empty GitHub repository, then run these commands from the project root
 ```powershell
 git init
 git add .
-git commit -m "Prepare CampusWatt for deployment"
+git commit -m "Prepare NivoraWatt for deployment"
 git branch -M main
 git remote add origin https://github.com/<your-account>/<your-repository>.git
 git push -u origin main
@@ -77,28 +77,30 @@ Do not add `PORT`: Render supplies it automatically.
 VITE_API_URL=https://<your-render-service>.onrender.com/api
 ```
 
-5. Copy the resulting production URL, for example `https://campuswatt.vercel.app`.
+5. Copy the resulting production URL, for example `https://your-app.vercel.app`.
 
 ## 6. Lock the API to Vercel and redeploy
 
 In Render, open the API service's environment settings and change `CORS_ORIGIN` to the exact Vercel production URL, with no trailing slash:
 
 ```text
-https://campuswatt.vercel.app
+https://your-app.vercel.app
 ```
 
 Save and redeploy the API. If you use Vercel preview deployments, either add their precise origins as a comma-separated list or use a separate preview API.
 
 ## 7. Admin login: environment variables
 
-### Backend host (Render → campuswatt-api → Environment)
+### Backend host (Render service → Environment)
 
 | Variable | Example (placeholders only) | Notes |
 |---|---|---|
 | `NODE_ENV` | `production` | Already in `render.yaml` |
-| `CORS_ORIGIN` | `https://campuswatt.vercel.app` | Exact Vercel production URL. `https://`, no trailing slash, no path. Several: comma-separated |
-| `ADMIN_USERNAME` | `<your-admin-username>` | Pick something that is not `admin` |
-| `ADMIN_PASSWORD_HASH` | `$2a$12$<53 more characters>` | From `npm run hash-password`. Paste **without** quotes in Render |
+| `CORS_ORIGIN` | `https://your-app.vercel.app` | Exact Vercel production URL. `https://`, no trailing slash, no path. Several: comma-separated |
+| `ADMIN_USERNAME` | `NivoraWatt.manager` | Account name for clients that use `/api/auth/login` |
+| `ADMIN_PASSWORD_HASH` | `$2a$12$<53 more characters>` | Hash the admin access code with `npm run hash-password`. Paste **without** quotes in Render |
+| VIEWER_USERNAME | [INSERT VIEWER USERNAME] | Optional account name for API clients using `/api/auth/login` |
+| VIEWER_PASSWORD_HASH | [INSERT VIEWER PASSWORD] | Optional bcrypt hash for the API viewer account |
 | `JWT_SECRET` | `<96 hex characters>` | `render.yaml` generates one. Or create your own (below) |
 | `JWT_EXPIRES_IN` | `2h` | Optional |
 | `MONGO_URI`, `INGEST_API_KEY`, … | unchanged | Keep your current values |
@@ -127,27 +129,21 @@ Nothing is written to disk. Paste the values straight into Render. Do not save t
 ### HTTPS and CORS
 
 - Render (`*.onrender.com`) and Vercel (`*.vercel.app`) serve **HTTPS only**, so the password and token are encrypted in transit. Always use the `https://` URLs.
-- `CORS_ORIGIN` must match the browser's origin exactly: `https://campuswatt.vercel.app`, not `https://campuswatt.vercel.app/` and not `…/api`. Vercel preview URLs are blocked unless you add them to the list.
+- `CORS_ORIGIN` must match the browser's origin exactly: `https://your-app.vercel.app`, not `https://your-app.vercel.app/` and not `…/api`. Vercel preview URLs are blocked unless you add them to the list.
 
 ### Go-live order
 
 1. **Set the env vars on Render** (`ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET`, check `CORS_ORIGIN`). If you use the Blueprint, sync it so the new keys appear.
 2. **Push the code and redeploy the backend.** Wait until `GET https://<render>/api/health` returns 200.
 3. **Redeploy the frontend** on Vercel (a push to `main` does this).
-4. **Test login:** open the Vercel URL, click **Admin login**, log in, then add and delete a test building.
-5. **Test a viewer cannot edit:** in a private window, open *Manage → Buildings*. You should see *View only* and no edit buttons. Then from a terminal:
-
-```bash
-API=https://<your-render-service>.onrender.com/api
-curl -i -X POST   $API/buildings -H "Content-Type: application/json" -d '{}'   # 401
-curl -i -X PUT    $API/rooms/room-eng-101 -H "Content-Type: application/json" -d '{}'   # 401
-curl -i -X DELETE $API/schedules/any-id                                          # 401
-curl -i           $API/buildings                                                 # 200
-```
+4. **Test admin access.** Open the Vercel URL, select **Admin** in the sidebar and enter the access code. Add and delete a test building, then select **Logout**.
+5. **Test public viewing.** Open the Vercel URL in a private window. Verify that Manage shows view-only access and Settings displays the current values.
+6. **Test API permissions.** Confirm an anonymous facility read returns 200, an anonymous write returns 401, and a write with a viewer token returns 403.
 
 ### Rotation
 
-- **New password:** `npm run hash-password`, replace `ADMIN_PASSWORD_HASH` on Render, and redeploy.
+- To change the admin password, sign in and use **Settings → Change password**. The new password becomes the admin access code and is saved in MongoDB. Sign-in and password changes require the configured credential store to be online.
+- To recover a forgotten admin password, generate a new hash with `npm run hash-password`. Set `ADMIN_PASSWORD_HASH` and a new `JWT_SECRET` on Render, then redeploy.
 - **Log out everyone now:** replace `JWT_SECRET` on Render and redeploy. All existing tokens stop working immediately.
 
 ## Verification checklist

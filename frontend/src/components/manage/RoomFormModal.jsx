@@ -72,7 +72,8 @@ export function RoomFormModal({ open, room, buildings, defaultBuildingId, onClos
       toast.success(isEditing ? 'Room updated' : 'Room added', `${saved.name} (${saved.code}) was saved.`);
       onSaved();
     } catch (error) {
-      setErrors(mapServerFieldErrors(error));
+      const fieldErrors = mapServerFieldErrors(error);
+      setErrors(hasErrors(fieldErrors) ? fieldErrors : { general: error.message });
       toast.error('Could not save the room', error.message);
     } finally {
       setSaving(false);
@@ -91,13 +92,14 @@ export function RoomFormModal({ open, room, buildings, defaultBuildingId, onClos
   );
 
   return (
-    <Modal open={open} onClose={onClose} title={isEditing ? `Edit ${room.name}` : 'Add room'} description="A room can be a classroom, lab, office, library or server room." footer={footer}>
+    <Modal open={open} onClose={onClose} busy={saving} title={isEditing ? `Edit ${room.name}` : 'Add room'} description="A room can be a classroom, lab, office, library or server room." footer={footer}>
       <form id="room-form" onSubmit={handleSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+        {errors.general && <p role="alert" className="form-error">{errors.general}</p>}
         <FormField id="room-code" label="Code" error={errors.code} hint="For example ENG-101">
           <input id="room-code" className={`${inputClass('code')} uppercase`} value={form.code} onChange={(event) => updateField('code', event.target.value)} aria-invalid={Boolean(errors.code)} aria-describedby="room-code-message" maxLength={20} />
         </FormField>
         <FormField id="room-type" label="Type" error={errors.type}>
-          <select id="room-type" className={selectClass('type')} value={form.type} onChange={(event) => updateField('type', event.target.value)} aria-describedby="room-type-message">
+          <select id="room-type" className={selectClass('type')} value={form.type} onChange={(event) => updateField('type', event.target.value)} aria-invalid={Boolean(errors.type)} aria-describedby="room-type-message">
             {ROOM_TYPES.map((roomType) => <option key={roomType.value} value={roomType.value}>{roomType.label}</option>)}
           </select>
         </FormField>

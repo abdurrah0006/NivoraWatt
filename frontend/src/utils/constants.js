@@ -1,7 +1,7 @@
 import { Building2, CalendarDays, DoorOpen, LayoutDashboard, ScanSearch, Settings, Warehouse } from 'lucide-react';
 
 // App
-export const APP_NAME = 'CampusWatt';
+export const APP_NAME = 'NivoraWatt';
 export const CAMPUS_TIMEZONE = 'Asia/Dubai';
 
 // Navigation

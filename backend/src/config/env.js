@@ -15,6 +15,8 @@ const dataSource = toText(process.env.DATA_SOURCE, 'mongo').toLowerCase() === 'j
 
 export const MIN_JWT_SECRET_LENGTH = 32;
 const PLACEHOLDER_PREFIX = 'change-me';
+const isPlaceholder = (value) => value.startsWith(PLACEHOLDER_PREFIX) || /^\[INSERT .+\]$/.test(value);
+const isBcryptHash = (value) => /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(value);
 
 // Values
 export const env = Object.freeze({
@@ -41,6 +43,8 @@ export const env = Object.freeze({
 
   adminUsername: toText(process.env.ADMIN_USERNAME),
   adminPasswordHash: toText(process.env.ADMIN_PASSWORD_HASH),
+  viewerUsername: toText(process.env.VIEWER_USERNAME),
+  viewerPasswordHash: toText(process.env.VIEWER_PASSWORD_HASH),
   jwtSecret: toText(process.env.JWT_SECRET),
   jwtExpiresIn: toText(process.env.JWT_EXPIRES_IN) || '2h',
 
@@ -53,9 +57,9 @@ export const env = Object.freeze({
 export function findAuthConfigProblems() {
   const problems = [];
   if (!env.adminUsername) problems.push('ADMIN_USERNAME is missing.');
-  if (env.adminUsername.startsWith(PLACEHOLDER_PREFIX)) problems.push('ADMIN_USERNAME still has the example value.');
+  if (isPlaceholder(env.adminUsername)) problems.push('ADMIN_USERNAME still has the example value.');
   if (!env.adminPasswordHash) problems.push('ADMIN_PASSWORD_HASH is missing. Create it with: npm run hash-password');
-  if (env.adminPasswordHash && !env.adminPasswordHash.startsWith('$2')) {
+  if (env.adminPasswordHash && !isBcryptHash(env.adminPasswordHash)) {
     problems.push('ADMIN_PASSWORD_HASH is not a bcrypt hash. Create it with: npm run hash-password');
   }
   if (!env.jwtSecret) problems.push('JWT_SECRET is missing.');
@@ -70,10 +74,27 @@ export function isAuthConfigured() {
   return findAuthConfigProblems().length === 0;
 }
 
+export function findViewerConfigProblems() {
+  const { viewerUsername, viewerPasswordHash, adminUsername } = env;
+  const hasUsername = Boolean(viewerUsername && !isPlaceholder(viewerUsername));
+  const hasPassword = Boolean(viewerPasswordHash && !isPlaceholder(viewerPasswordHash));
+  if (!hasUsername && !hasPassword) return [];
+
+  const problems = [];
+  if (!hasUsername) problems.push('VIEWER_USERNAME is missing or still has the example value.');
+  if (viewerUsername === adminUsername) problems.push('VIEWER_USERNAME must be different from ADMIN_USERNAME.');
+  if (!isBcryptHash(viewerPasswordHash)) problems.push('VIEWER_PASSWORD_HASH must be a bcrypt hash.');
+  return problems;
+}
+
+export function isViewerConfigured() {
+  return Boolean(env.viewerUsername && !isPlaceholder(env.viewerUsername)) && findViewerConfigProblems().length === 0;
+}
+
 export function findProductionConfigProblems() {
-  const problems = findAuthConfigProblems();
+  const problems = [...findAuthConfigProblems(), ...findViewerConfigProblems()];
   if (!process.env.CORS_ORIGIN || env.corsOrigin === '*') {
-    problems.push('CORS_ORIGIN must be the exact frontend URL, for example https://campuswatt.vercel.app (not *).');
+    problems.push('CORS_ORIGIN must be the exact frontend URL, for example https://your-app.vercel.app.');
   }
   return problems;
 }

@@ -1,46 +1,66 @@
-import { useEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { IconButton } from './IconButton.jsx';
 
-export function Modal({ open, title, description, onClose, children, footer, size = 'md' }) {
-  const panelRef = useRef(null);
+const PLACEMENTS = {
+  center: 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] rounded-xl border',
+  start: 'inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(20rem,calc(100%-1rem))] max-w-none border-r',
+  end: 'inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-xl animate-slide-in border-l',
+};
 
-  // Keyboard
-  useEffect(() => {
+export function Modal({ open, title, description, onClose, children, footer, size = 'md', placement = 'center', icon, closeLabel = 'Close dialog', busy = false }) {
+  const dialogRef = useRef(null);
+  const titleId = useId();
+  const descriptionId = useId();
+
+  useLayoutEffect(() => {
     if (!open) return undefined;
-    const firstInput = panelRef.current?.querySelector('input, select, textarea, button');
-    firstInput?.focus();
-    const handleKey = (event) => {
-      if (event.key === 'Escape') onClose();
+    const dialog = dialogRef.current;
+    const trigger = document.activeElement;
+    dialog.showModal();
+    dialog.querySelector('[data-initial-focus], form input, form select, form textarea')?.focus();
+    return () => {
+      dialog.close();
+      queueMicrotask(() => {
+        if (document.activeElement === document.body && trigger?.isConnected) {
+          trigger.focus({ preventScroll: true });
+        }
+      });
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
-  const widthClass = size === 'sm' ? 'max-w-md' : 'max-w-lg';
+  const widthClass = placement === 'center' ? (size === 'sm' ? 'max-w-md' : 'max-w-lg') : '';
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <div className="absolute inset-0 bg-overlay backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-      <div ref={panelRef} className={`relative w-full ${widthClass} animate-fade-in rounded-xl border border-line bg-surface shadow-popover`}>
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-          <div>
-            <h2 id="modal-title" className="text-lg font-semibold text-ink-primary">{title}</h2>
-            {description && <p className="mt-1 text-sm text-ink-secondary">{description}</p>}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
+      data-placement={placement}
+      className={'app-dialog overflow-hidden border-line bg-surface text-ink-primary shadow-popover ' + PLACEMENTS[placement] + ' ' + widthClass}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
+    >
+      <div className="flex max-h-[inherit] flex-col" style={placement === 'center' ? undefined : { height: '100%' }}>
+        <header className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-4">
+          {icon && <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand-secondary">{icon}</span>}
+          <div className="min-w-0 flex-1">
+            <h2 id={titleId} className="text-lg font-semibold tracking-tight">{title}</h2>
+            {description && <div id={descriptionId} className="mt-1 text-sm text-ink-secondary">{description}</div>}
           </div>
-          <IconButton icon={X} label="Close dialog" onClick={onClose} className="-mr-2 -mt-1" />
-        </div>
-
-        {/* Body */}
-        <div className="max-h-[70vh] overflow-y-auto px-5 py-4 scrollbar-thin">{children}</div>
-
-        {/* Footer */}
-        {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-4">{footer}</div>}
+          {closeLabel && <IconButton icon={X} label={closeLabel} onClick={onClose} disabled={busy} className="-mr-2 -mt-1" />}
+        </header>
+        {children && <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 scrollbar-thin">{children}</div>}
+        {footer && <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-4">{footer}</footer>}
       </div>
-    </div>,
+    </dialog>,
     document.body,
   );
 }

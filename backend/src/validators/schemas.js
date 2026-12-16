@@ -32,6 +32,12 @@ export const wasteQuery = z.object({
   tariff: tariffParam,
 });
 
+export const settingsBody = z.object({
+  tariff: z.number().min(0.01).max(10),
+  thresholdMultiplier: z.number().min(0.5).max(2),
+  refreshSeconds: z.union([z.literal(30), z.literal(45), z.literal(60)]),
+}).strict();
+
 export const recommendationBody = z.object({
   roomIds: z.array(id).min(1, 'Provide at least one roomId').max(100),
   tariff: z.number().positive().max(10).optional(),

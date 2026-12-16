@@ -1,25 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useDataRefresh } from '../../context/DataRefreshContext.jsx';
+import { useInterval } from '../../hooks/useInterval.js';
 import { formatRelative } from '../../utils/formatters.js';
 
-export function DataFreshness({ isStale, staleReason }) {
+const STATUS_TONES = {
+  'API online': 'text-energy-optimal-ink',
+  'API offline': 'text-energy-critical-ink',
+  'Offline dataset': 'text-energy-moderate-ink',
+  Connecting: 'text-ink-muted',
+};
+
+export function DataFreshness({ state }) {
   const { lastUpdated } = useDataRefresh();
   const [now, setNow] = useState(() => Date.now());
 
-  useEffect(() => {
-    const intervalId = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(intervalId);
-  }, []);
+  useInterval(() => setNow(Date.now()), lastUpdated ? 10000 : null);
 
-  const dotClass = isStale ? 'bg-energy-moderate' : 'bg-energy-optimal';
-  const stateLabel = isStale ? staleReason : 'Live';
-  const updatedText = lastUpdated ? `updated ${formatRelative(lastUpdated, now)}` : 'loading…';
+  const updatedText = lastUpdated ? 'Updated ' + formatRelative(lastUpdated, now) : 'Awaiting first update';
 
   return (
-    <p className="tabular hidden items-center gap-2 whitespace-nowrap text-xs text-ink-secondary lg:flex" title={`${stateLabel} · data ${updatedText}`}>
-      <span className={`h-2 w-2 rounded-full ${dotClass}`} aria-hidden="true" />
-      <span className="font-semibold text-ink-primary">{stateLabel}</span>
-      <span>· Data {updatedText}</span>
-    </p>
+    <div className="time-display hidden whitespace-nowrap md:inline-flex" title={`${state}. ${updatedText}`}>
+      <span className={`status-dot ${STATUS_TONES[state]}`} data-pulse={state === 'API online' ? '' : undefined} aria-hidden="true" />
+      <span className="font-semibold">{state}</span>
+      {lastUpdated && <time dateTime={lastUpdated.toISOString()} className="hidden w-[4.75rem] border-l border-line pl-2 text-right text-ink-muted 2xl:inline">{formatRelative(lastUpdated, now)}</time>}
+    </div>
   );
 }

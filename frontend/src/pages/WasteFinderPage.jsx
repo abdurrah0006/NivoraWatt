@@ -16,7 +16,7 @@ import { useApi } from '../hooks/useApi.js';
 import { useToast } from '../hooks/useToast.js';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { recommendationsApi, wasteApi } from '../api/endpoints.js';
-import { formatDateTime, formatTime } from '../utils/formatters.js';
+import { formatDateTime } from '../utils/formatters.js';
 
 const MIN_LOADING_MS = 900;
 
@@ -40,8 +40,8 @@ function matchesFilters(room, buildingFilter, statusFilter, searchText) {
 }
 
 function buildDescription(data) {
-  if (!data?.window) return 'Rooms using energy while nothing is scheduled (simulated data).';
-  return `Rooms using energy while nothing is scheduled · simulated data from ${formatDateTime(data.window.from)} → ${formatTime(data.window.to)} (last ${data.assumptions.windowHours}h)`;
+  if (!data?.window) return 'Identify rooms drawing excessive power outside scheduled hours.';
+  return <>Unscheduled usage from <span className="tabular">{formatDateTime(data.window.from)} to {formatDateTime(data.window.to)} GST</span>.</>;
 }
 
 function getGenerateLabel(generating, recommendations) {
@@ -142,6 +142,7 @@ export default function WasteFinderPage() {
         <SavingsBanner
           monthlyAED={data.totals.monthlySavingsKwh * tariff}
           monthlyKwh={data.totals.monthlySavingsKwh}
+          dailyKwh={data.totals.dailyWasteKwh}
           flaggedRooms={data.totals.flaggedRooms}
           totalRooms={data.totals.totalRooms}
           tariff={tariff}
@@ -169,8 +170,8 @@ export default function WasteFinderPage() {
             <label htmlFor="status-filter" className="sr-only">Status</label>
             <select id="status-filter" className="select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
               <option value="all">All statuses</option>
-              <option value="waste">Waste</option>
-              <option value="ok">OK</option>
+              <option value="waste">Waste detected</option>
+              <option value="ok">Normal</option>
             </select>
           </div>
           {hasFilters && <Button variant="ghost" icon={ListFilter} onClick={clearFilters}>Clear</Button>}

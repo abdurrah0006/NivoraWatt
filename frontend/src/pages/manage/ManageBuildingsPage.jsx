@@ -89,8 +89,8 @@ export default function ManageBuildingsPage() {
   return (
     <PageContainer
       title="Manage buildings"
-      description="Add, edit or remove campus buildings and their hourly energy limits."
-      actions={isAdmin ? <Button icon={Plus} onClick={openAddForm}>Add building</Button> : null}
+      description="Manage the facility inventory and its hourly energy limits."
+      actions={isAdmin && <AdminOnly><Button icon={Plus} onClick={openAddForm}>Add building</Button></AdminOnly>}
     >
       <ManageTabs />
       <ViewOnlyNote />
@@ -108,14 +108,14 @@ export default function ManageBuildingsPage() {
             icon={Warehouse}
             title="No buildings yet"
             description={isAdmin ? 'Add your first building to start tracking energy.' : 'The admin has not added any buildings yet.'}
-            action={isAdmin ? <Button icon={Plus} onClick={openAddForm}>Add building</Button> : null}
+            action={isAdmin && <AdminOnly><Button icon={Plus} onClick={openAddForm}>Add building</Button></AdminOnly>}
           />
         )}
         {buildings.data && allBuildings.length > 0 && visibleBuildings.length === 0 && (
           <EmptyState icon={SearchX} title="No buildings match your search" description="Try a different code or name." />
         )}
         {visibleBuildings.length > 0 && (
-          <div className="max-h-[65vh] overflow-auto scrollbar-thin">
+          <div className="max-h-[65vh] overflow-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Managed buildings">
             <table className="data-table min-w-[720px]">
               <thead>
                 <tr>
@@ -124,7 +124,7 @@ export default function ManageBuildingsPage() {
                   <th scope="col" className="numeric">Floors</th>
                   <th scope="col" className="numeric">Hourly limit (kWh)</th>
                   <th scope="col" className="numeric">Rooms</th>
-                  {isAdmin && <th scope="col" className="text-right"><span className="sr-only">Actions</span></th>}
+                  <AdminOnly><th scope="col" className="text-right"><span className="sr-only">Actions</span></th></AdminOnly>
                 </tr>
               </thead>
               <tbody>
@@ -135,11 +135,11 @@ export default function ManageBuildingsPage() {
                     <td className="numeric">{building.floors}</td>
                     <td className="numeric">{formatNumber(building.thresholdKwhPerHour, 1)}</td>
                     <td className="numeric">{building.roomCount}</td>
-                    {isAdmin && (
+                    <AdminOnly>
                       <td>
                         <RowActions itemName={building.name} onEdit={() => openEditForm(building)} onDelete={() => setBuildingToDelete(building)} />
                       </td>
-                    )}
+                    </AdminOnly>
                   </tr>
                 ))}
               </tbody>

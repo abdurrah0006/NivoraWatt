@@ -4,34 +4,34 @@
     "code": "ENG",
     "name": "Engineering Building",
     "floors": 3,
-    "thresholdKwhPerHour": 33.6
+    "thresholdKwhPerHour": 33.7
   },
   {
     "id": "bld-bus",
     "code": "BUS",
     "name": "Business School",
     "floors": 3,
-    "thresholdKwhPerHour": 36
+    "thresholdKwhPerHour": 34.6
   },
   {
     "id": "bld-lib",
     "code": "LIB",
     "name": "Central Library",
     "floors": 2,
-    "thresholdKwhPerHour": 41.6
+    "thresholdKwhPerHour": 41.4
   },
   {
     "id": "bld-sci",
     "code": "SCI",
     "name": "Science Labs",
     "floors": 3,
-    "thresholdKwhPerHour": 39
+    "thresholdKwhPerHour": 38.7
   },
   {
     "id": "bld-adm",
     "code": "ADM",
     "name": "Administration",
     "floors": 2,
-    "thresholdKwhPerHour": 27.5
+    "thresholdKwhPerHour": 27.2
   }
 ]

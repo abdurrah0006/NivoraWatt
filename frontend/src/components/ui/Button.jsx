@@ -3,8 +3,8 @@ import { Spinner } from './Spinner.jsx';
 import { Icon } from './Icon.jsx';
 
 const BUTTON_VARIANTS = {
-  primary: 'bg-brand-primary text-on-brand hover:bg-brand-hover disabled:opacity-60',
-  secondary: 'border border-line bg-surface text-ink-primary hover:bg-elevated disabled:text-ink-muted',
+  primary: 'bg-brand-action text-on-brand hover:bg-brand-hover disabled:opacity-60',
+  secondary: 'border border-control bg-surface text-ink-primary hover:bg-elevated disabled:text-ink-muted',
   ghost: 'text-ink-secondary hover:bg-elevated hover:text-ink-primary disabled:text-ink-muted',
   danger: 'bg-danger text-on-danger hover:bg-danger-hover disabled:opacity-60',
 };

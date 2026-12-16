@@ -4,7 +4,7 @@ import { useToast } from './useToast.js';
 
 const TOAST_COOLDOWN_MS = 60000;
 
-export function useApi(fetcher, dependencies = []) {
+export function useApi(fetcher, dependencies = [], { markFresh = true } = {}) {
   const { refreshKey, markUpdated, trackRequest } = useDataRefresh();
   const toast = useToast();
   const [state, setState] = useState({ data: null, error: null, loading: true });
@@ -37,12 +37,12 @@ export function useApi(fetcher, dependencies = []) {
       if (requestId !== latestRequestId.current) return;
       hasData.current = true;
       setState({ data, error: null, loading: false });
-      markUpdated();
+      if (markFresh) markUpdated();
     } catch (error) {
       if (requestId !== latestRequestId.current) return;
       if (isBackgroundRefresh) {
         showRefreshError(error);
-        setState((previous) => ({ ...previous, loading: false }));
+        setState((previous) => ({ ...previous, error, loading: false }));
       } else {
         setState({ data: null, error, loading: false });
       }
@@ -50,16 +50,13 @@ export function useApi(fetcher, dependencies = []) {
       trackRequest(-1);
       if (requestId === latestRequestId.current) setRefreshing(false);
     }
-  }, [markUpdated, showRefreshError, trackRequest]);
+  }, [markFresh, markUpdated, showRefreshError, trackRequest]);
 
   // Effects
   useEffect(() => {
     load();
-  }, dependencies);
-
-  useEffect(() => {
-    if (refreshKey > 0) load();
-  }, [refreshKey]);
+    return () => { latestRequestId.current += 1; };
+  }, [load, refreshKey, ...dependencies]);
 
   const retry = useCallback(() => {
     hasData.current = false;

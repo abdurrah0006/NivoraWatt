@@ -1,8 +1,8 @@
 {
-  "name": "campuswatt",
+  "name": "nivorawatt",
   "version": "1.0.0",
   "private": true,
-  "description": "CampusWatt - AI-ready energy optimisation for smart campuses (MERN)",
+  "description": "NivoraWatt facility energy monitoring and waste detection",
   "scripts": {
     "setup": "npm install && npm --prefix backend install && npm --prefix frontend install && node scripts/setup-env.js && npm run generate",
     "dev": "concurrently -k -n API,WEB -c green,cyan \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, Plus, SearchX } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { PageContainer } from '../../components/layout/PageContainer.jsx';
 import { Card } from '../../components/ui/Card.jsx';
 import { CardHeader } from '../../components/ui/CardHeader.jsx';
@@ -45,9 +46,10 @@ function filterSchedules(schedules, visibleRoomIds, roomFilter, searchText) {
 export default function ManageSchedulesPage() {
   const toast = useToast();
   const { isAdmin } = useAuth();
+  const [searchParams] = useSearchParams();
   const pageData = useApi(loadSchedulesPageData, []);
   const [buildingFilter, setBuildingFilter] = useState('all');
-  const [roomFilter, setRoomFilter] = useState('all');
+  const [roomFilter, setRoomFilter] = useState(() => searchParams.get('room') || 'all');
   const [searchText, setSearchText] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState(null);
@@ -116,7 +118,7 @@ export default function ManageSchedulesPage() {
     <PageContainer
       title="Manage schedules"
       description="Weekly class sessions per room. Waste is energy used while no class is scheduled."
-      actions={isAdmin ? <Button icon={Plus} onClick={() => openAddForm()} disabled={!allRooms.length}>Add class</Button> : null}
+      actions={isAdmin && <AdminOnly><Button icon={Plus} onClick={() => openAddForm()} disabled={!allRooms.length}>Add class</Button></AdminOnly>}
     >
       <ManageTabs />
       <ViewOnlyNote />
@@ -175,7 +177,7 @@ export default function ManageSchedulesPage() {
           <EmptyState icon={SearchX} title="No classes match these filters" description="Try another building, room or search word." />
         )}
         {visibleSchedules.length > 0 && (
-          <div className="max-h-[65vh] overflow-auto scrollbar-thin">
+          <div className="max-h-[65vh] overflow-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Managed schedules">
             <table className="data-table min-w-[760px]">
               <thead>
                 <tr>
@@ -183,7 +185,7 @@ export default function ManageSchedulesPage() {
                   <th scope="col">Time</th>
                   <th scope="col">Course</th>
                   <th scope="col">Room</th>
-                  {isAdmin && <th scope="col" className="text-right"><span className="sr-only">Actions</span></th>}
+                  <AdminOnly><th scope="col" className="text-right"><span className="sr-only">Actions</span></th></AdminOnly>
                 </tr>
               </thead>
               <tbody>
@@ -193,11 +195,11 @@ export default function ManageSchedulesPage() {
                     <td className="tabular text-ink-secondary">{formatHourRange(schedule.startHour, schedule.endHour)}</td>
                     <td className="font-semibold">{schedule.courseName}</td>
                     <td className="text-ink-secondary">{schedule.roomCode} · {schedule.roomName}</td>
-                    {isAdmin && (
+                    <AdminOnly>
                       <td>
                         <RowActions itemName={schedule.courseName} onEdit={() => openEditForm(schedule)} onDelete={() => setScheduleToDelete(schedule)} />
                       </td>
-                    )}
+                    </AdminOnly>
                   </tr>
                 ))}
               </tbody>

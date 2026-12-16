@@ -2,11 +2,11 @@ import { Icon } from './Icon.jsx';
 
 export function CardHeader({ title, subtitle, icon, action, className = '' }) {
   return (
-    <div className={`flex flex-wrap items-start justify-between gap-3 px-5 pt-5 ${className}`}>
+    <div className={`flex flex-wrap items-center justify-between gap-3 px-5 pb-1 pt-5 ${className}`}>
       <div className="flex min-w-0 items-start gap-3">
         {icon && (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-elevated text-ink-secondary">
-            <Icon icon={icon} />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-elevated text-brand-secondary">
+            <Icon icon={icon} size="sm" />
           </span>
         )}
         <div className="min-w-0">

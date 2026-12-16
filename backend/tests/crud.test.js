@@ -8,7 +8,7 @@ import { initDataStore } from '../src/repositories/dataStore.js';
 import { createApp } from '../src/app.js';
 import { authHeader } from './helpers/authHelper.js';
 
-const overridesPath = path.join(os.tmpdir(), `campuswatt-crud-${process.pid}.json`);
+const overridesPath = path.join(os.tmpdir(), `nivorawatt-crud-${process.pid}.json`);
 let app;
 
 const newBuilding = (overrides = {}) => ({
@@ -60,7 +60,7 @@ describe('Buildings CRUD', () => {
     expect(res.body.data).toMatchObject({ code: 'NEW1', name: 'Test Hall', roomCount: 0 });
     expect(res.body.data.id).toMatch(/^bld-/);
 
-    const list = await request(app).get('/api/buildings').expect(200);
+    const list = await request(app).get('/api/buildings').set(authHeader()).expect(200);
     expect(list.body.data.some((b) => b.code === 'NEW1')).toBe(true);
   });
 
@@ -75,7 +75,7 @@ describe('Buildings CRUD', () => {
   });
 
   test('returns 404 for an unknown building', async () => {
-    await request(app).get('/api/buildings/bld-missing').expect(404);
+    await request(app).get('/api/buildings/bld-missing').set(authHeader()).expect(404);
   });
 
   test('updates a building and rejects a code that another building uses', async () => {
@@ -103,8 +103,8 @@ describe('Buildings CRUD', () => {
     const res = await request(app).delete(`/api/buildings/${buildingId}?cascade=true`).set(authHeader()).expect(200);
     expect(res.body.data).toMatchObject({ deleted: true, removedRooms: 1 });
 
-    await request(app).get(`/api/rooms/${roomId}`).expect(404);
-    await request(app).get(`/api/buildings/${buildingId}`).expect(404);
+    await request(app).get(`/api/rooms/${roomId}`).set(authHeader()).expect(404);
+    await request(app).get(`/api/buildings/${buildingId}`).set(authHeader()).expect(404);
   });
 });
 
@@ -139,12 +139,12 @@ describe('Rooms CRUD', () => {
     const created = await request(app).post('/api/rooms').set(authHeader()).send(newRoom({ code: 'BUS-904' })).expect(201);
     const id = created.body.data.id;
 
-    const before = await request(app).get('/api/waste').expect(200);
+    const before = await request(app).get('/api/waste').set(authHeader()).expect(200);
     expect(before.body.data.rooms.some((r) => r.roomId === id)).toBe(true);
 
     await request(app).delete(`/api/rooms/${id}`).set(authHeader()).expect(200);
 
-    const after = await request(app).get('/api/waste').expect(200);
+    const after = await request(app).get('/api/waste').set(authHeader()).expect(200);
     expect(after.body.data.rooms.some((r) => r.roomId === id)).toBe(false);
   });
 });
@@ -154,7 +154,7 @@ describe('Schedules CRUD', () => {
     const res = await request(app).post('/api/schedules').set(authHeader()).send(newSchedule({ startHour: 8, endHour: 9 })).expect(201);
     expect(res.body.data).toMatchObject({ dayName: 'Friday', roomCode: 'BUS-120' });
 
-    const list = await request(app).get('/api/schedules?roomId=room-bus-120').expect(200);
+    const list = await request(app).get('/api/schedules?roomId=room-bus-120').set(authHeader()).expect(200);
     expect(list.body.data.some((s) => s.id === res.body.data.id)).toBe(true);
   });
 
@@ -187,15 +187,15 @@ describe('Schedules CRUD', () => {
   test('deleting a schedule removes only that block', async () => {
     const created = await request(app).post('/api/schedules').set(authHeader()).send(newSchedule({ startHour: 8, endHour: 9, dayOfWeek: 0 })).expect(201);
     const id = created.body.data.id;
-    const before = await request(app).get('/api/schedules?roomId=room-bus-120').expect(200);
+    const before = await request(app).get('/api/schedules?roomId=room-bus-120').set(authHeader()).expect(200);
     await request(app).delete(`/api/schedules/${id}`).set(authHeader()).expect(200);
-    const after = await request(app).get('/api/schedules?roomId=room-bus-120').expect(200);
+    const after = await request(app).get('/api/schedules?roomId=room-bus-120').set(authHeader()).expect(200);
     expect(after.body.data.length).toBe(before.body.data.length - 1);
-    await request(app).get(`/api/schedules/${id}`).expect(404);
+    await request(app).get(`/api/schedules/${id}`).set(authHeader()).expect(404);
   });
 
   test('filters schedules by building', async () => {
-    const res = await request(app).get('/api/schedules?buildingId=bld-lib').expect(200);
+    const res = await request(app).get('/api/schedules?buildingId=bld-lib').set(authHeader()).expect(200);
     expect(res.body.data.every((s) => s.roomId.startsWith('room-lib-'))).toBe(true);
   });
 });
@@ -203,14 +203,14 @@ describe('Schedules CRUD', () => {
 describe('New rooms with no readings', () => {
   test('appear in the waste list with status ok and no kWh yet', async () => {
     const created = await request(app).post('/api/rooms').set(authHeader()).send(newRoom({ code: 'BUS-905' })).expect(201);
-    const waste = await request(app).get('/api/waste').expect(200);
+    const waste = await request(app).get('/api/waste').set(authHeader()).expect(200);
     const row = waste.body.data.rooms.find((r) => r.roomId === created.body.data.id);
     expect(row).toMatchObject({ status: 'ok', flagged: false, currentKwh: null });
   });
 
   test('dashboard summary still responds and shows the empty building', async () => {
     await request(app).post('/api/buildings').set(authHeader()).send(newBuilding({ code: 'EMP' })).expect(201);
-    const res = await request(app).get('/api/dashboard/summary').expect(200);
+    const res = await request(app).get('/api/dashboard/summary').set(authHeader()).expect(200);
     const empty = res.body.data.buildings.find((b) => b.code === 'EMP');
     expect(empty).toMatchObject({ latestKwh: 0, last24hKwh: 0 });
   });

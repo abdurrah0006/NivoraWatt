@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { validate } from '../middleware/validate.js';
-import { requireAuth } from '../middleware/requireAuth.js';
+import { requireAdmin } from '../middleware/requireAuth.js';
 import {
   buildingBodySchema,
   deleteBuildingQuerySchema,
@@ -18,12 +18,12 @@ import {
 const router = Router();
 
 router.get('/', asyncHandler(listBuildings));
-router.post('/', requireAuth, validate({ body: buildingBodySchema }), asyncHandler(createBuilding));
+router.post('/', requireAdmin, validate({ body: buildingBodySchema }), asyncHandler(createBuilding));
 router.get('/:id', validate({ params: idParamsSchema }), asyncHandler(getBuilding));
-router.put('/:id', requireAuth, validate({ params: idParamsSchema, body: buildingBodySchema }), asyncHandler(updateBuilding));
+router.put('/:id', requireAdmin, validate({ params: idParamsSchema, body: buildingBodySchema }), asyncHandler(updateBuilding));
 router.delete(
   '/:id',
-  requireAuth,
+  requireAdmin,
   validate({ params: idParamsSchema, query: deleteBuildingQuerySchema }),
   asyncHandler(deleteBuilding),
 );

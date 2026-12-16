@@ -20,3 +20,4 @@ Thumbs.db
 
 # runtime changes saved in JSON mode
 backend/src/data/runtime-overrides.json
+backend/src/data/runtime-overrides.json.credentials*

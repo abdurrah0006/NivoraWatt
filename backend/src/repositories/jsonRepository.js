@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateDataset } from '../data/generator.js';
@@ -56,7 +56,7 @@ function isStale(dataset, now) {
 
 export async function createJsonRepository({ now = new Date(), allowRegenerate = true, overridesPath = OVERRIDES_PATH } = {}) {
   const overrides = await loadOverrides(overridesPath);
-  if (overrides) {
+  if (Array.isArray(overrides?.readings)) {
     logger.info('Using saved runtime changes from runtime-overrides.json.');
     return buildJsonRepository(overrides, { persistPath: overridesPath });
   }
@@ -66,10 +66,15 @@ export async function createJsonRepository({ now = new Date(), allowRegenerate =
     logger.info('JSON data is missing or stale - generating a fresh dataset in memory aligned to the current hour.');
     dataset = generateDataset({ now });
   }
-  return buildJsonRepository(dataset, { persistPath: overridesPath });
+  return buildJsonRepository({ ...dataset, settings: overrides?.settings }, { persistPath: overridesPath });
 }
 
 export function buildJsonRepository(dataset, { persistPath = null } = {}) {
+  let settings = dataset.settings ?? null;
+  const credentialsPath = persistPath && `${persistPath}.credentials`;
+  let credentials = {};
+  let credentialWrites = Promise.resolve();
+  let hasRuntimeChanges = Boolean(dataset.savedAt);
   let buildings = dataset.buildings.map(copy);
   let rooms = dataset.rooms.map(copy);
   let schedules = dataset.schedules.map(copy);
@@ -95,30 +100,79 @@ export function buildJsonRepository(dataset, { persistPath = null } = {}) {
 
   rebuildReadingIndex();
 
-  const writeSnapshot = async () => {
+  const writeSnapshot = async ({ nextSettings = settings, atomic = false } = {}) => {
     if (!persistPath) {
       return;
     }
-    const snapshot = {
+    const snapshot = hasRuntimeChanges ? {
       savedAt: new Date().toISOString(),
       buildings,
       rooms,
       schedules,
+      settings: nextSettings,
       readings: readings.map((reading) => ({ ...reading, timestamp: reading.timestamp.toISOString() })),
-    };
+    } : { settings: nextSettings };
     await mkdir(path.dirname(persistPath), { recursive: true });
-    await writeFile(persistPath, JSON.stringify(snapshot));
+    const outputPath = atomic ? persistPath + '.tmp' : persistPath;
+    await writeFile(outputPath, JSON.stringify(snapshot));
+    if (atomic) await rename(outputPath, persistPath);
   };
 
   const persist = () => {
+    hasRuntimeChanges = true;
     saveQueue = saveQueue.then(writeSnapshot).catch((error) => {
       logger.error(`Could not save runtime changes: ${error.message}`);
     });
     return saveQueue;
   };
 
+  const readCredentials = async () => {
+    if (!credentialsPath) return credentials;
+    try {
+      return await readJsonFile(credentialsPath);
+    } catch (error) {
+      if (error.code === 'ENOENT') return {};
+      throw error;
+    }
+  };
+
   return {
     source: 'json',
+
+    async getCredential(key) {
+      return (await readCredentials())[key] ?? null;
+    },
+
+    saveCredential(key, expectedVersion, credential) {
+      const saved = credentialWrites.then(async () => {
+        const current = await readCredentials();
+        if ((current[key]?.version ?? null) !== expectedVersion) return false;
+        const next = { ...current, [key]: credential };
+        if (credentialsPath) {
+          await mkdir(path.dirname(credentialsPath), { recursive: true });
+          const temporaryPath = `${credentialsPath}.tmp`;
+          await writeFile(temporaryPath, JSON.stringify(next), { mode: 0o600 });
+          await rename(temporaryPath, credentialsPath);
+        }
+        credentials = next;
+        return true;
+      });
+      credentialWrites = saved.catch(() => {});
+      return saved;
+    },
+
+    async getSettings() {
+      return settings ? copy(settings) : null;
+    },
+
+    async saveSettings(nextSettings) {
+      const saved = saveQueue.then(async () => {
+        await writeSnapshot({ nextSettings, atomic: true });
+        settings = nextSettings ? copy(nextSettings) : null;
+      });
+      saveQueue = saved.catch((error) => logger.error(`Could not save settings: ${error.message}`));
+      await saved;
+    },
 
     async countBuildings() {
       return buildings.length;

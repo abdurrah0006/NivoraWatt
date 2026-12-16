@@ -1,6 +1,6 @@
 import { env } from './env.js';
 
-export const APP_NAME = 'CampusWatt';
+export const APP_NAME = 'NivoraWatt';
 export const API_VERSION = '1.0.0';
 
 export const ROOM_TYPES = Object.freeze(['lecture_hall', 'lab', 'office', 'library', 'server_room']);
@@ -34,4 +34,10 @@ export const DEFAULTS = Object.freeze({
   alertWarningRatio: env.alertWarningRatio,
   dailyLoadFactor: env.dailyLoadFactor,
   utcOffsetHours: env.campusUtcOffsetHours,
+});
+
+export const SETTINGS_DEFAULTS = Object.freeze({
+  tariff: env.tariffAedPerKwh,
+  thresholdMultiplier: 1,
+  refreshSeconds: 60,
 });

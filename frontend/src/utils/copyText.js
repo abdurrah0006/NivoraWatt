@@ -4,11 +4,16 @@ function copyWithTextarea(text) {
   textarea.setAttribute('readonly', '');
   textarea.style.position = 'fixed';
   textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
+  const activeElement = document.activeElement;
+  const container = activeElement?.closest('dialog[open]') || document.body;
+  container.appendChild(textarea);
   textarea.select();
-  const copied = document.execCommand('copy');
-  document.body.removeChild(textarea);
-  return copied;
+  try {
+    return document.execCommand('copy');
+  } finally {
+    textarea.remove();
+    activeElement?.focus({ preventScroll: true });
+  }
 }
 
 export async function copyText(text) {

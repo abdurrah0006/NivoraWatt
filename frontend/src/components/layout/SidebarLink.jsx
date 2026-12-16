@@ -1,23 +1,26 @@
 import { NavLink } from 'react-router-dom';
 import { Icon } from '../ui/Icon.jsx';
 
-export function SidebarLink({ to, label, icon, end, onNavigate }) {
-  const getClassName = ({ isActive }) => {
-    const base = 'flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium transition';
-    if (isActive) return `${base} bg-brand-soft text-ink-primary`;
-    return `${base} text-ink-secondary hover:bg-elevated hover:text-ink-primary`;
-  };
+export function SidebarLink({ to, state, label, icon, end, onNavigate, compact, current = false }) {
+  const className = `navigation-link relative flex min-h-10 w-full items-center gap-2.5 rounded-md text-sm font-semibold text-ink-secondary transition-colors hover:bg-elevated hover:text-ink-primary ${compact ? 'justify-center px-2' : 'px-3'}`;
+  const title = compact ? label : undefined;
+  const content = (
+    <>
+      <Icon icon={icon} className="shrink-0" />
+      <span className={compact ? 'sr-only' : ''}>{label}</span>
+    </>
+  );
+
+  if (!to) {
+    if (current) {
+      return <div role="status" className={className} data-active="" title={compact ? 'Admin access active' : undefined} aria-label="Admin access active">{content}</div>;
+    }
+    return <button type="button" onClick={onNavigate} className={className} title={title}>{content}</button>;
+  }
 
   return (
-    <NavLink to={to} end={end} onClick={onNavigate} className={getClassName}>
-      {({ isActive }) => (
-        <>
-          <span className={isActive ? 'text-brand-primary' : 'text-ink-muted'}>
-            <Icon icon={icon} />
-          </span>
-          {label}
-        </>
-      )}
+    <NavLink to={to} state={state} end={end} onClick={onNavigate} className={className} title={title}>
+      {content}
     </NavLink>
   );
 }

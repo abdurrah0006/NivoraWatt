@@ -4,8 +4,8 @@ import { TEST_JWT_SECRET } from '../setup/testEnv.js';
 const ALGORITHM = 'HS256';
 
 // Tokens
-export function validToken() {
-  return jwt.sign({ role: 'admin' }, TEST_JWT_SECRET, { algorithm: ALGORITHM, expiresIn: '1h' });
+export function validToken(role = 'admin') {
+  return jwt.sign({ role }, TEST_JWT_SECRET, { algorithm: ALGORITHM, expiresIn: '1h' });
 }
 
 export function expiredToken() {

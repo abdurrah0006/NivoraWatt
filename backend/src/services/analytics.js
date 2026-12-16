@@ -10,10 +10,15 @@ import { forecastSeries, seriesFromReadings } from './forecast.js';
 
 // Load context
 export async function loadContext({ historyHours = HISTORY_DAYS * 24 } = {}) {
-  const referenceTime = await store.getLatestTimestamp();
-  const [buildings, rooms, schedules] = await Promise.all([store.getBuildings(), store.getRooms(), store.getSchedules()]);
-  if (!referenceTime) return { referenceTime: null, buildings, rooms, schedules, readings: [] };
-  const readings = await store.getReadings({ from: addHours(referenceTime, -(historyHours - 1)), to: referenceTime });
+  const history = store.getLatestTimestamp().then(async (referenceTime) => ({
+    referenceTime,
+    readings: referenceTime
+      ? await store.getReadings({ from: addHours(referenceTime, -(historyHours - 1)), to: referenceTime })
+      : [],
+  }));
+  const [{ referenceTime, readings }, buildings, rooms, schedules] = await Promise.all([
+    history, store.getBuildings(), store.getRooms(), store.getSchedules(),
+  ]);
   return { referenceTime, buildings, rooms, schedules, readings };
 }
 
@@ -119,9 +124,8 @@ function emptyWasteTotals(totalRooms) {
 }
 
 // Alerts
-export function computeAlerts(ctx, { thresholdMultiplier = 1 } = {}) {
+export function computeAlerts(ctx, { thresholdMultiplier = 1, totals = hourlyTotalsByBuilding(ctx.readings) } = {}) {
   if (!ctx.referenceTime) return { alerts: [], statuses: [] };
-  const totals = hourlyTotalsByBuilding(ctx.readings);
   const ref = ctx.referenceTime;
   const latestByBuilding = {};
   const dailyByBuilding = {};
@@ -162,7 +166,7 @@ export function computeDashboard(ctx, { tariff = DEFAULTS.tariffAedPerKwh, thres
   const campus = campusHourlyTotals(readings);
   const today = todayVsYesterday(campus, referenceTime, DEFAULTS.utcOffsetHours);
   const ranking = rankBuildings({ buildings, totalsByBuilding: byBuilding, referenceTime });
-  const { alerts, statuses } = computeAlerts(ctx, { thresholdMultiplier });
+  const { alerts, statuses } = computeAlerts(ctx, { thresholdMultiplier, totals: byBuilding });
   const waste = computeWaste(ctx, { tariff });
 
   const statusById = new Map(statuses.map((s) => [s.buildingId, s]));

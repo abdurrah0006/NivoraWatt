@@ -1,64 +1,84 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { DEFAULT_SETTINGS, REFRESH_OPTIONS } from '../utils/constants.js';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { settingsApi } from '../api/endpoints.js';
+import { useInterval } from '../hooks/useInterval.js';
+import { DEFAULT_SETTINGS } from '../utils/constants.js';
+import { useAuth } from './AuthContext.jsx';
 
-const SETTINGS_STORAGE_KEY = 'campuswatt.settings.v1';
 const SettingsContext = createContext(null);
 
-// Cleaning
-function clampNumber(value, min, max, fallback) {
-  if (!Number.isFinite(value)) return fallback;
-  return Math.min(max, Math.max(min, value));
+function equalSettings(left, right) {
+  return Boolean(left && right && Object.keys(DEFAULT_SETTINGS).every((key) => left[key] === right[key]));
 }
 
-function cleanSettings(raw = {}) {
-  const refreshSeconds = Number(raw.refreshSeconds);
-  return {
-    tariff: clampNumber(Number(raw.tariff), 0.01, 10, DEFAULT_SETTINGS.tariff),
-    thresholdMultiplier: clampNumber(Number(raw.thresholdMultiplier), 0.5, 2, DEFAULT_SETTINGS.thresholdMultiplier),
-    refreshSeconds: REFRESH_OPTIONS.includes(refreshSeconds) ? refreshSeconds : DEFAULT_SETTINGS.refreshSeconds,
-  };
-}
-
-// Storage
-function loadSettings() {
-  try {
-    const stored = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!stored) return { ...DEFAULT_SETTINGS };
-    return cleanSettings(JSON.parse(stored));
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
-}
-
-function saveSettings(settings) {
-  try {
-    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    return;
-  }
-}
-
-// Provider
 export function SettingsProvider({ children }) {
-  const [settings, setSettings] = useState(loadSettings);
+  const { isAdmin } = useAuth();
+  const [current, setCurrent] = useState(null);
+  const [error, setError] = useState(null);
+  const requestVersion = useRef(0);
+  const pendingWrite = useRef(null);
+  const settings = current?.settings ?? DEFAULT_SETTINGS;
+  const defaults = current?.defaults ?? DEFAULT_SETTINGS;
 
-  const updateSettings = useCallback((changes) => {
-    setSettings((previous) => {
-      const next = cleanSettings({ ...previous, ...changes });
-      saveSettings(next);
-      return next;
+  const applySettings = useCallback((data) => {
+    setCurrent((previous) => {
+      if (equalSettings(previous?.settings, data.settings) && equalSettings(previous.defaults, data.defaults)) {
+        return previous;
+      }
+      return data;
     });
+    setError(null);
   }, []);
 
-  const resetSettings = useCallback(() => {
-    saveSettings({ ...DEFAULT_SETTINGS });
-    setSettings({ ...DEFAULT_SETTINGS });
-  }, []);
+  const reload = useCallback(async () => {
+    if (pendingWrite.current !== null) return;
+    const version = ++requestVersion.current;
+    try {
+      const data = await settingsApi.get();
+      if (version === requestVersion.current) applySettings(data);
+    } catch (failure) {
+      if (version === requestVersion.current) setError(failure.message);
+    }
+  }, [applySettings]);
 
-  const value = useMemo(() => {
-    const isDefault = Object.keys(DEFAULT_SETTINGS).every((key) => settings[key] === DEFAULT_SETTINGS[key]);
-    return { ...settings, settings, updateSettings, resetSettings, isDefault };
-  }, [settings, updateSettings, resetSettings]);
+  useEffect(() => {
+    reload();
+    return () => {
+      requestVersion.current += 1;
+      pendingWrite.current = null;
+    };
+  }, [reload]);
+
+  useInterval(() => {
+    if (document.visibilityState === 'visible') reload();
+  }, settings.refreshSeconds * 1000);
+
+  const save = useCallback(async (request) => {
+    if (!isAdmin || pendingWrite.current !== null) return false;
+    const version = ++requestVersion.current;
+    pendingWrite.current = version;
+    try {
+      const data = await request();
+      if (version !== requestVersion.current) return false;
+      applySettings(data);
+      return true;
+    } finally {
+      if (pendingWrite.current === version) pendingWrite.current = null;
+    }
+  }, [applySettings, isAdmin]);
+
+  const updateSettings = useCallback((changes) => save(() => settingsApi.update(changes)), [save]);
+  const resetSettings = useCallback(() => save(settingsApi.reset), [save]);
+  const value = useMemo(() => ({
+    ...settings,
+    settings,
+    defaults,
+    updateSettings,
+    resetSettings,
+    reload,
+    isDefault: equalSettings(settings, defaults),
+    loading: !current && !error,
+    error,
+  }), [current, defaults, error, reload, resetSettings, settings, updateSettings]);
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

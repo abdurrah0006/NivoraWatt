@@ -65,7 +65,8 @@ export function BuildingFormModal({ open, building, onClose, onSaved }) {
       toast.success(isEditing ? 'Building updated' : 'Building added', `${saved.name} (${saved.code}) was saved.`);
       onSaved();
     } catch (error) {
-      setErrors(mapServerFieldErrors(error));
+      const fieldErrors = mapServerFieldErrors(error);
+      setErrors(hasErrors(fieldErrors) ? fieldErrors : { general: error.message });
       toast.error('Could not save the building', error.message);
     } finally {
       setSaving(false);
@@ -81,8 +82,9 @@ export function BuildingFormModal({ open, building, onClose, onSaved }) {
   );
 
   return (
-    <Modal open={open} onClose={onClose} title={isEditing ? `Edit ${building.name}` : 'Add building'} description="Each building has an hourly energy limit used for alerts." footer={footer}>
+    <Modal open={open} onClose={onClose} busy={saving} title={isEditing ? `Edit ${building.name}` : 'Add building'} description="Each building has an hourly energy limit used for alerts." footer={footer}>
       <form id="building-form" onSubmit={handleSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+        {errors.general && <p role="alert" className="form-error">{errors.general}</p>}
         <FormField id="building-code" label="Code" error={errors.code} hint="2 to 6 letters or numbers">
           <input id="building-code" className={`input uppercase ${errors.code ? 'input-invalid' : ''}`} value={form.code} onChange={(event) => updateField('code', event.target.value)} aria-invalid={Boolean(errors.code)} aria-describedby="building-code-message" maxLength={6} />
         </FormField>

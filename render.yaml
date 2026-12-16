@@ -1,9 +1,10 @@
 services:
   - type: web
+    # The service name is part of the existing public API URL.
     name: campuswatt-api
     runtime: node
     rootDir: backend
-    buildCommand: npm ci
+    buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
@@ -22,6 +23,10 @@ services:
       - key: ADMIN_USERNAME
         sync: false
       - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: VIEWER_USERNAME
+        sync: false
+      - key: VIEWER_PASSWORD_HASH
         sync: false
       - key: JWT_SECRET
         generateValue: true

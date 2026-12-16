@@ -7,7 +7,7 @@ export function getAxisProps(colors) {
 }
 
 export function getGridProps(colors) {
-  return { stroke: colors.grid, vertical: false };
+  return { stroke: colors.grid, strokeDasharray: '3 5', vertical: false };
 }
 
 export function getAxisLabel(colors, text) {

@@ -1,12 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from 'react';
 
-const THEME_STORAGE_KEY = 'campuswatt.theme';
+const THEME_STORAGE_KEY = 'nivorawatt.theme';
 const ThemeContext = createContext(null);
 
 // Storage
 function loadSavedTheme() {
   try {
-    const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+    const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY)
+      ?? window.localStorage.getItem('nevora-watt.theme')
+      ?? window.localStorage.getItem('campuswatt.theme');
     if (savedTheme === 'light') return 'light';
     return 'dark';
   } catch {
@@ -23,10 +25,11 @@ function saveTheme(theme) {
 }
 
 function applyThemeToPage(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
+  const root = document.documentElement;
+  root.dataset.theme = theme;
   const themeColorTag = document.querySelector('meta[name="theme-color"]');
   if (themeColorTag) {
-    const pageColor = getComputedStyle(document.documentElement).getPropertyValue('--bg-primary').trim();
+    const pageColor = getComputedStyle(root).getPropertyValue('--bg-primary').trim();
     themeColorTag.setAttribute('content', pageColor);
   }
 }
@@ -35,9 +38,21 @@ function applyThemeToPage(theme) {
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(loadSavedTheme);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const switching = root.dataset.theme !== theme;
+    if (switching) root.setAttribute('data-switching-theme', '');
     applyThemeToPage(theme);
     saveTheme(theme);
+    if (!switching) return undefined;
+
+    let paint = requestAnimationFrame(() => {
+      paint = requestAnimationFrame(() => root.removeAttribute('data-switching-theme'));
+    });
+    return () => {
+      cancelAnimationFrame(paint);
+      root.removeAttribute('data-switching-theme');
+    };
   }, [theme]);
 
   const toggleTheme = useCallback(() => {

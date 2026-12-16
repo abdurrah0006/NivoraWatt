@@ -1,73 +1,68 @@
-import { NavLink } from 'react-router-dom';
-import { FlaskConical, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { BrandLogo } from './BrandLogo.jsx';
 import { SidebarLink } from './SidebarLink.jsx';
-import { Icon } from '../ui/Icon.jsx';
-import { IconButton } from '../ui/IconButton.jsx';
+import { Modal } from '../ui/Modal.jsx';
+import { AdminAccessDialog, AuthControls } from '../auth/AuthControls.jsx';
 import { MANAGE_ITEMS, NAV_ITEMS } from '../../utils/constants.js';
-import { useSettings } from '../../context/SettingsContext.jsx';
 
-export function Sidebar({ open, onClose }) {
-  const { tariff, thresholdMultiplier } = useSettings();
+const NAV_GROUPS = [
+  { label: 'Analytics', items: NAV_ITEMS.slice(0, 2) },
+  { label: 'Facilities', items: [NAV_ITEMS[2], ...MANAGE_ITEMS.map((item) => ({ ...item, label: item.to === '/manage/buildings' ? 'Manage buildings' : item.label }))] },
+];
+
+function Navigation({ id, compact = false, onNavigate }) {
+  return (
+    <nav id={id} aria-label="Workspace navigation" className="space-y-5">
+      {NAV_GROUPS.map(({ label, items }) => (
+        <section key={label} aria-label={label} className={compact ? 'border-t border-line pt-2 first:border-0 first:pt-0' : ''}>
+          {!compact && <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">{label}</p>}
+          <div className="space-y-1">
+            {items.map((item) => <SidebarLink key={item.to} {...item} compact={compact} onNavigate={onNavigate} />)}
+          </div>
+        </section>
+      ))}
+    </nav>
+  );
+}
+
+function SidebarFooter({ compact = false, onNavigate, onAdmin }) {
+  return (
+    <nav aria-label="Settings and account" className="w-full space-y-1">
+      <SidebarLink {...NAV_ITEMS[3]} compact={compact} onNavigate={onNavigate} />
+      <AuthControls compact={compact} onNavigate={onNavigate} onAdmin={onAdmin} />
+    </nav>
+  );
+}
+
+export function Sidebar({ open, onClose, collapsed, onToggle }) {
+  const [adminOpen, setAdminOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = (event) => {
+      if (event.matches) onClose();
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [open, onClose]);
 
   return (
     <>
-      {/* Backdrop */}
-      <div
-        className={`fixed inset-0 z-40 bg-overlay backdrop-blur-sm transition-opacity lg:hidden ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-line bg-surface px-4 pb-4 pt-4 transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}
-        aria-label="Main navigation"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-1">
-          <BrandLogo />
-          <IconButton icon={X} label="Close menu" onClick={onClose} className="lg:hidden" />
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[var(--sidebar-width)] flex-col border-r border-line bg-surface transition-all duration-200 lg:flex">
+        <div className="flex min-h-16 items-center border-b border-line px-[18px]">
+          <BrandLogo compact={collapsed} onToggle={onToggle} controls="desktop-sidebar-navigation" />
         </div>
-
-        {/* Navigation */}
-        <nav className="mt-8 flex-1 space-y-1 overflow-y-auto scrollbar-thin">
-          <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">Menu</p>
-          {NAV_ITEMS.map((item) => (
-            <SidebarLink key={item.to} to={item.to} label={item.label} icon={item.icon} end={item.end} onNavigate={onClose} />
-          ))}
-          <p className="px-3 pb-2 pt-6 text-xs font-semibold uppercase tracking-wider text-ink-muted">Manage</p>
-          {MANAGE_ITEMS.map((item) => (
-            <SidebarLink key={item.to} to={item.to} label={item.label} icon={item.icon} onNavigate={onClose} />
-          ))}
-        </nav>
-
-        {/* Assumptions */}
-        <div className="rounded-xl border border-line bg-canvas p-3">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Active assumptions</p>
-          <dl className="mt-2 space-y-1 text-xs">
-            <div className="flex justify-between">
-              <dt className="text-ink-secondary">Tariff</dt>
-              <dd className="tabular font-semibold text-ink-primary">AED {tariff.toFixed(2)}/kWh</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-ink-secondary">Alert limit</dt>
-              <dd className="tabular font-semibold text-ink-primary">{Math.round(thresholdMultiplier * 100)}% of threshold</dd>
-            </div>
-          </dl>
-          <NavLink to="/settings" onClick={onClose} className="mt-2 inline-block text-xs font-semibold text-brand-secondary hover:underline">
-            Change in Settings →
-          </NavLink>
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-5 scrollbar-thin">
+          <Navigation id="desktop-sidebar-navigation" compact={collapsed} />
         </div>
-
-        {/* Footer */}
-        <div className="mt-3 flex flex-col gap-2 px-1">
-          <span className="inline-flex w-fit items-center gap-1 rounded-full border border-line px-3 py-1 text-xs font-semibold text-ink-secondary">
-            <Icon icon={FlaskConical} size="sm" />
-            Prototype · simulated data
-          </span>
-          <p className="text-xs text-ink-muted">Liwa University · Hackathon 2026</p>
-        </div>
+        <div className="border-t border-line p-3"><SidebarFooter compact={collapsed} onAdmin={() => setAdminOpen(true)} /></div>
       </aside>
+
+      <Modal open={open} title={<BrandLogo onToggle={onClose} controls="mobile-sidebar-navigation" />} onClose={onClose} placement="start" closeLabel={null} footer={<SidebarFooter onNavigate={onClose} onAdmin={() => { onClose(); setAdminOpen(true); }} />}>
+        <Navigation id="mobile-sidebar-navigation" onNavigate={onClose} />
+      </Modal>
+      {adminOpen && <AdminAccessDialog onClose={() => setAdminOpen(false)} />}
     </>
   );
 }

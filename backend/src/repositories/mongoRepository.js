@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Building } from '../models/Building.js';
 import { Room } from '../models/Room.js';
 import { Schedule } from '../models/Schedule.js';
@@ -6,10 +7,41 @@ import { floorToHour } from '../utils/dateHelpers.js';
 
 const toPlain = ({ _id, createdAt, updatedAt, ...rest }) => ({ id: _id, ...rest });
 const toReading = ({ roomId, buildingId, timestamp, kwh }) => ({ roomId, buildingId, timestamp: new Date(timestamp), kwh });
+const settingsCollection = () => mongoose.connection.collection('settings');
+const credentialsCollection = () => mongoose.connection.collection('credentials');
+const settingsKey = { _id: 'facility' };
 
 export function createMongoRepository() {
   return {
     source: 'mongo',
+
+    getCredential(key) {
+      return credentialsCollection().findOne({ _id: key }, { projection: { _id: 0, hash: 1, version: 1 } });
+    },
+
+    async saveCredential(key, expectedVersion, credential) {
+      const collection = credentialsCollection();
+      if (expectedVersion !== null) {
+        const result = await collection.updateOne({ _id: key, version: expectedVersion }, { $set: credential });
+        return result.modifiedCount === 1;
+      }
+      try {
+        await collection.insertOne({ _id: key, ...credential });
+        return true;
+      } catch (error) {
+        if (error.code === 11000) return false;
+        throw error;
+      }
+    },
+
+    async getSettings() {
+      const doc = await settingsCollection().findOne(settingsKey);
+      return doc?.settings ?? null;
+    },
+
+    async saveSettings(settings) {
+      await settingsCollection().updateOne(settingsKey, { $set: { settings } }, { upsert: true });
+    },
 
     async countBuildings() {
       return Building.estimatedDocumentCount();
@@ -123,12 +155,12 @@ export function createMongoRepository() {
       if (roomIds) {
         query.roomId = { $in: roomIds };
       }
-      const docs = await EnergyReading.find(query, { _id: 0 }).sort({ timestamp: 1 }).lean();
+      const docs = await EnergyReading.find(query, { _id: 0, roomId: 1, buildingId: 1, timestamp: 1, kwh: 1 }).sort({ timestamp: 1 }).lean();
       return docs.map(toReading);
     },
 
     async getLatestTimestamp() {
-      const doc = await EnergyReading.findOne({}, { timestamp: 1 }).sort({ timestamp: -1 }).lean();
+      const doc = await EnergyReading.findOne({}, { _id: 0, timestamp: 1 }).sort({ timestamp: -1 }).lean();
       return doc ? new Date(doc.timestamp) : null;
     },
 

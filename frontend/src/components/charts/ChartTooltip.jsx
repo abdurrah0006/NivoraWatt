@@ -10,16 +10,16 @@ export function ChartTooltip({ active, payload, label, labelFormatter = formatDa
   if (!rows.length) return null;
 
   return (
-    <div className="min-w-[180px] rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-popover">
-      <p className="mb-2 font-semibold text-ink-primary">{labelFormatter(label)}</p>
+    <div className="chart-tooltip min-w-[170px] max-w-[min(280px,80vw)] rounded-xl px-3 py-2.5 text-xs">
+      <p className="tabular mb-2 border-b border-line pb-2 font-semibold">{labelFormatter(label)}</p>
       <ul className="space-y-1">
         {rows.map((item) => (
           <li key={item.dataKey} className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-2 text-ink-secondary">
-              <span className="h-2 w-2 rounded-full" style={{ background: item.color || item.payload?.fill }} />
+            <span className="flex min-w-0 items-center gap-2 text-ink-secondary">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: item.color || item.payload?.fill }} aria-hidden="true" />
               {item.name}
             </span>
-            <span className="tabular font-semibold text-ink-primary">{valueFormatter(item.value, item)}</span>
+            <span className="tabular shrink-0 font-semibold">{valueFormatter(item.value, item)}</span>
           </li>
         ))}
       </ul>

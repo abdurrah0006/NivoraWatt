@@ -21,7 +21,7 @@ export async function writeDataset({ now = new Date(), days = HISTORY_DAYS, sile
     ),
   );
   if (!silent) {
-    console.log('CampusWatt data generated:');
+    console.log('NivoraWatt data generated:');
     console.log(`  buildings : ${dataset.buildings.length}`);
     console.log(`  rooms     : ${dataset.rooms.length}`);
     console.log(`  schedules : ${dataset.schedules.length} weekly blocks`);

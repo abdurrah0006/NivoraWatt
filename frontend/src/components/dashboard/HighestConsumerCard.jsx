@@ -8,7 +8,7 @@ export function HighestConsumerCard({ consumer, colorVar, loading }) {
 
   if (!consumer) {
     return (
-      <div className="card h-full p-5">
+      <div className="card metric-card">
         <p className="text-sm font-medium text-ink-secondary">Highest consumer this week</p>
         <p className="mt-3 text-sm text-ink-secondary">No data yet.</p>
       </div>
@@ -19,12 +19,12 @@ export function HighestConsumerCard({ consumer, colorVar, loading }) {
   const changeClass = weekChange > 0 ? 'text-energy-critical-ink' : 'text-energy-optimal-ink';
 
   return (
-    <div className="card h-full p-5">
+    <div className="card metric-card">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-ink-secondary">Highest consumer this week</p>
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-elevated text-ink-secondary">
-          <Icon icon={Trophy} />
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-elevated text-ink-secondary">
+          <Icon icon={Trophy} size="sm" />
         </span>
       </div>
 
@@ -43,7 +43,7 @@ export function HighestConsumerCard({ consumer, colorVar, loading }) {
       {/* Share */}
       <div className="mt-3">
         <div className="flex justify-between text-xs font-medium text-ink-secondary">
-          <span>Share of campus</span>
+          <span>Share of facility usage</span>
           <span className="tabular text-ink-primary">{formatPercent(consumer.sharePct)}</span>
         </div>
         <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-elevated">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DoorOpen, Plus, SearchX } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { PageContainer } from '../../components/layout/PageContainer.jsx';
 import { Card } from '../../components/ui/Card.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -35,8 +36,9 @@ async function loadRoomsPageData() {
 export default function ManageRoomsPage() {
   const toast = useToast();
   const { isAdmin } = useAuth();
+  const [searchParams] = useSearchParams();
   const pageData = useApi(loadRoomsPageData, []);
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useState(() => searchParams.get('q') || '');
   const [buildingFilter, setBuildingFilter] = useState('all');
   const [formOpen, setFormOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState(null);
@@ -89,7 +91,7 @@ export default function ManageRoomsPage() {
     <PageContainer
       title="Manage rooms"
       description="Classrooms, labs, offices and other rooms, each with a normal idle power (baseline)."
-      actions={isAdmin ? <Button icon={Plus} onClick={openAddForm} disabled={!buildings.length}>Add room</Button> : null}
+      actions={isAdmin && <AdminOnly><Button icon={Plus} onClick={openAddForm} disabled={!buildings.length}>Add room</Button></AdminOnly>}
     >
       <ManageTabs />
       <ViewOnlyNote />
@@ -117,14 +119,14 @@ export default function ManageRoomsPage() {
             icon={DoorOpen}
             title="No rooms yet"
             description={isAdmin ? 'Add a classroom, lab or office to start finding waste.' : 'The admin has not added any rooms yet.'}
-            action={isAdmin ? <Button icon={Plus} onClick={openAddForm}>Add room</Button> : null}
+            action={isAdmin && <AdminOnly><Button icon={Plus} onClick={openAddForm}>Add room</Button></AdminOnly>}
           />
         )}
         {pageData.data && allRooms.length > 0 && visibleRooms.length === 0 && (
           <EmptyState icon={SearchX} title="No rooms match these filters" description="Try another building or search word." />
         )}
         {visibleRooms.length > 0 && (
-          <div className="max-h-[65vh] overflow-auto scrollbar-thin">
+          <div className="max-h-[65vh] overflow-auto scrollbar-thin" tabIndex={0} role="region" aria-label="Managed rooms">
             <table className="data-table min-w-[900px]">
               <thead>
                 <tr>
@@ -134,7 +136,7 @@ export default function ManageRoomsPage() {
                   <th scope="col" className="numeric">Floor</th>
                   <th scope="col" className="numeric">Area (m²)</th>
                   <th scope="col" className="numeric">Baseline (kW)</th>
-                  {isAdmin && <th scope="col" className="text-right"><span className="sr-only">Actions</span></th>}
+                  <AdminOnly><th scope="col" className="text-right"><span className="sr-only">Actions</span></th></AdminOnly>
                 </tr>
               </thead>
               <tbody>
@@ -149,11 +151,11 @@ export default function ManageRoomsPage() {
                     <td className="numeric">{room.floor}</td>
                     <td className="numeric">{formatNumber(room.areaM2)}</td>
                     <td className="numeric">{formatNumber(room.baselineKw, 1)}</td>
-                    {isAdmin && (
+                    <AdminOnly>
                       <td>
                         <RowActions itemName={room.name} onEdit={() => openEditForm(room)} onDelete={() => setRoomToDelete(room)} />
                       </td>
-                    )}
+                    </AdminOnly>
                   </tr>
                 ))}
               </tbody>

@@ -1,4 +1,4 @@
-import { env, findAuthConfigProblems, findProductionConfigProblems } from './src/config/env.js';
+import { env, findAuthConfigProblems, findProductionConfigProblems, findViewerConfigProblems } from './src/config/env.js';
 import { createApp } from './src/app.js';
 import { initDataStore } from './src/repositories/dataStore.js';
 import { disconnectDB } from './src/config/db.js';
@@ -9,7 +9,7 @@ function checkConfig() {
   if (env.isProduction) {
     const problems = findProductionConfigProblems();
     if (problems.length > 0) {
-      logger.error('CampusWatt API refused to start. Fix these environment variables:');
+      logger.error('NivoraWatt API refused to start. Fix these environment variables:');
       problems.forEach((problem) => logger.error(`  - ${problem}`));
       process.exit(1);
     }
@@ -17,9 +17,10 @@ function checkConfig() {
   }
   const authProblems = findAuthConfigProblems();
   if (authProblems.length > 0) {
-    logger.warn('Admin login is turned off until these are set in backend/.env:');
+    logger.warn('Sign-in is turned off until these are set in backend/.env:');
     authProblems.forEach((problem) => logger.warn(`  - ${problem}`));
   }
+  findViewerConfigProblems().forEach((problem) => logger.warn(problem));
 }
 
 // Start
@@ -29,7 +30,7 @@ async function start() {
   const app = createApp();
 
   const server = app.listen(env.port, () => {
-    logger.info(`CampusWatt API listening on http://localhost:${env.port}/api (data source: ${source})`);
+    logger.info(`NivoraWatt API listening on http://localhost:${env.port}/api (data source: ${source})`);
   });
 
   server.on('error', (err) => {

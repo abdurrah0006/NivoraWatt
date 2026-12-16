@@ -6,7 +6,6 @@ import { Icon } from '../ui/Icon.jsx';
 import { UsageMeter } from '../ui/UsageMeter.jsx';
 import { MiniUsageChart } from '../charts/MiniUsageChart.jsx';
 import { BuildingStat } from './BuildingStat.jsx';
-import { useChartColors, resolveSeriesColor } from '../../hooks/useChartColors.js';
 import { formatNumber, formatPercent } from '../../utils/formatters.js';
 
 const BUILDING_STATUS = {
@@ -16,7 +15,6 @@ const BUILDING_STATUS = {
 };
 
 export function BuildingCard({ building, series, colorVar }) {
-  const colors = useChartColors();
   const status = BUILDING_STATUS[building.status] || BUILDING_STATUS.normal;
   const dailyPercent = Math.round((building.dailyRatio || 0) * 100);
   const weekChange = building.weekOverWeekPct;
@@ -43,7 +41,7 @@ export function BuildingCard({ building, series, colorVar }) {
 
       {/* Chart */}
       <div className="px-3 pt-3">
-        <MiniUsageChart data={series} dataKey={building.id} color={resolveSeriesColor(colorVar, colors)} threshold={building.thresholdKwhPerHour} />
+        <MiniUsageChart data={series} dataKey={building.id} color={colorVar} threshold={building.thresholdKwhPerHour} />
         <p className="px-2 text-xs text-ink-muted">Last 24h · dashed line = hourly limit</p>
       </div>
 
@@ -54,7 +52,7 @@ export function BuildingCard({ building, series, colorVar }) {
         <BuildingStat label="Last 24h" value={formatNumber(building.last24hKwh)} unit="kWh" />
         <BuildingStat label="This week" value={formatNumber(building.weekKwh)} unit="kWh" />
         <BuildingStat label="vs last week" value={typeof weekChange === 'number' ? formatPercent(weekChange, { signed: true }) : '-'} />
-        <BuildingStat label="Campus share" value={formatPercent(building.sharePct)} />
+        <BuildingStat label="Facility share" value={formatPercent(building.sharePct)} />
       </dl>
 
       {/* Daily budget */}

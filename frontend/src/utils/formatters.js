@@ -66,6 +66,7 @@ export const formatDay = (value) => formatWith(dayFormat, value);
 export function formatRelative(date, now = Date.now()) {
   if (!date) return 'never';
   const secondsAgo = Math.max(0, Math.round((now - new Date(date).getTime()) / 1000));
+  if (secondsAgo < 10) return 'just now';
   if (secondsAgo < 60) return `${secondsAgo}s ago`;
   const minutesAgo = Math.round(secondsAgo / 60);
   if (minutesAgo < 60) return `${minutesAgo} min ago`;
